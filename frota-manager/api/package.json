@@ -9,6 +9,8 @@
     "postinstall": "prisma skills sync || exit 0",
     "dev": "node --watch --import tsx src/server.ts",
     "dev:local": "node --import tsx src/devLocal.ts",
+    "seed": "prisma db seed",
+    "seed:local": "node --import tsx src/seedLocal.ts",
     "typecheck": "tsc --noEmit",
     "generate": "prisma generate"
   },
