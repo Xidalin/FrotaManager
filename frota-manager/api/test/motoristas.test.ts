@@ -32,6 +32,12 @@ test("RF-01: vínculo com funcionário, duplicidades e inativação de motorista
   assert.equal(lista[0].categoriaCnh, "D");
   assert.equal((await fetch(api + caminho, { method: "DELETE" })).status, 204);
   assert.deepEqual(await (await fetch(api + "/motoristas")).json(), []);
+  const funcionarios = (await (await fetch(api + "/funcionarios")).json()) as Array<{
+    id: string;
+    possuiMotorista: boolean;
+  }>;
+  assert.equal(funcionarios.find(f => f.id === funcionarioId)?.possuiMotorista, true);
+  assert.equal(funcionarios.find(f => f.id === segundo)?.possuiMotorista, false);
   assert.equal((await enviar(caminho, "PATCH", { categoriaCnh: "C" })).status, 404);
   assert.equal((await fetch(api + "/funcionarios/" + segundo, { method: "DELETE" })).status, 204);
   assert.equal((await criar({ funcionarioId: segundo, cnh: "00000000003", categoriaCnh: "B" })).status, 404);

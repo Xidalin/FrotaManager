@@ -19,6 +19,7 @@ function paraResposta(funcionario: {
   ativo: boolean;
   criadoEm: Date;
   atualizadoEm: Date;
+  motorista?: { id: string } | null;
 }) {
   return {
     id: funcionario.id,
@@ -29,13 +30,15 @@ function paraResposta(funcionario: {
     inicioContrato: funcionario.inicioContrato,
     ativo: funcionario.ativo,
     criadoEm: funcionario.criadoEm,
-    atualizadoEm: funcionario.atualizadoEm
+    atualizadoEm: funcionario.atualizadoEm,
+    possuiMotorista: Boolean(funcionario.motorista)
   };
 }
 
 export async function listar() {
   const funcionarios = await prisma.funcionario.findMany({
     where: { ativo: true },
+    include: { motorista: { select: { id: true } } },
     orderBy: { id: "asc" }
   });
   return funcionarios.map(paraResposta);

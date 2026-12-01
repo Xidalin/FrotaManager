@@ -11,6 +11,7 @@ export type Funcionario = {
   ativo: boolean;
   criadoEm: string;
   atualizadoEm: string;
+  possuiMotorista?: boolean;
 };
 
 export type DadosFuncionario = {

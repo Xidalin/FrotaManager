@@ -15,32 +15,27 @@ npm test
 
 Os testes iniciam um banco temporário PGlite, aplicam todas as migrações da branch e exercitam as rotas via HTTP.
 
-## Executar localmente sem instalar PostgreSQL (PGlite)
+## Executar com PostgreSQL (padrão da equipe com Docker, local ou nuvem)
 
-Para desenvolver localmente sem instalar PostgreSQL nem Docker, basta rodar na pasta `frota-manager/api`:
+A equipe decidiu PostgreSQL com Prisma. Copie `.env.example` para `.env` nesta pasta e ajuste `DATABASE_URL` sempre no formato padrão `postgresql://...` (URLs `prisma+postgres://` não são suportadas pelo `@prisma/adapter-pg`). Nunca use credenciais reais em `.env.example` nem aplique migrações em bancos compartilhados sem autorização.
+
+Para padronizar o ambiente local via Docker (compatível com `.env.example`):
+
+```sh
+docker compose up -d
+npx prisma migrate deploy
+npm run dev
+```
+
+## Alternativa opcional sem Docker nem PostgreSQL (PGlite)
+
+Caso queira rodar localmente sem instalar Docker ou PostgreSQL:
 
 ```sh
 npm run dev:local
 ```
 
-Esse comando inicia um banco PostgreSQL embarcado (PGlite) persistido em `.pglite/`, aplica automaticamente as migrações pendentes de `prisma/migrations` e sobe a API em `http://127.0.0.1:3001`. Para zerar o banco local, apague a pasta `.pglite/`.
-
-## Executar com PostgreSQL (Docker, local ou nuvem)
-
-A equipe decidiu PostgreSQL com Prisma. Copie `.env.example` para `.env` nesta pasta e ajuste `DATABASE_URL` sempre no formato padrão `postgresql://...` (URLs `prisma+postgres://` não são suportadas pelo `@prisma/adapter-pg`). Nunca use credenciais reais em `.env.example` nem aplique migrações em bancos compartilhados sem autorização.
-
-Se estiver usando Docker, você pode subir um PostgreSQL compatível com `.env.example`:
-
-```sh
-docker compose up -d
-```
-
-Depois, aplique as migrações e inicie a API:
-
-```sh
-npx prisma migrate deploy
-npm run dev
-```
+Esse comando inicia um PostgreSQL embarcado (PGlite) persistido em `.pglite/`, aplica automaticamente as migrações pendentes de `prisma/migrations` e sobe a API em `http://127.0.0.1:3001`. Para zerar o banco local, apague a pasta `.pglite/`.
 
 As viagens têm índices por veículo/motorista, horário de saída e situação para apoiar consultas de disponibilidade e relatórios. A sobreposição de intervalos de viagens não é garantida por índices comuns; a RN-01 deve ser verificada pela camada de serviço/backend, dentro de uma transação.
 

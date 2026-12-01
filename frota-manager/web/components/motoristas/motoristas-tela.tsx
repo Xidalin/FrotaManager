@@ -69,6 +69,9 @@ export function MotoristasTela() {
       const existe = lista.some((m) => m.id === salvo.id);
       return existe ? lista.map((m) => (m.id === salvo.id ? salvo : m)) : [...lista, salvo];
     });
+    setFuncionarios((lista) =>
+      lista.map((f) => (f.id === salvo.funcionarioId ? { ...f, possuiMotorista: true } : f)),
+    );
     setFormulario({ aberto: false });
   }
 
@@ -77,13 +80,21 @@ export function MotoristasTela() {
   }
 
   function aoInativar(id: string) {
+    const inativado = motoristas.find((m) => m.id === id);
     setMotoristas((lista) => lista.filter((m) => m.id !== id));
+    if (inativado) {
+      setFuncionarios((lista) =>
+        lista.map((f) => (f.id === inativado.funcionarioId ? { ...f, possuiMotorista: true } : f)),
+      );
+    }
     setParaInativar(null);
   }
 
-  // Funcionários ativos que ainda não têm cadastro de motorista ativo.
+  // Funcionários ativos que nunca tiveram cadastro de motorista (ativo ou inativo).
   const idsComMotorista = new Set(motoristas.map((m) => m.funcionarioId));
-  const funcionariosLivres = funcionarios.filter((f) => !idsComMotorista.has(f.id));
+  const funcionariosLivres = funcionarios.filter(
+    (f) => !f.possuiMotorista && !idsComMotorista.has(f.id),
+  );
 
   const indicadores = [
     { rotulo: "Motoristas ativos", valor: motoristas.length },
