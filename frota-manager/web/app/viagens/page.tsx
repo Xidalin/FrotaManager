@@ -1,14 +1,6 @@
-import { EmConstrucao } from "@/components/em-construcao";
-import { PageHeader } from "@/components/page-header";
+import { ViagensTela } from "@/components/viagens/viagens-tela";
 
+// Viagens (UC-01). A tela é interativa, então fica num componente de cliente.
 export default function ViagensPage() {
-  return (
-    <>
-      <PageHeader
-        titulo="Viagens"
-        descricao="Agendamento de viagens com alocação de veículo e motorista."
-      />
-      <EmConstrucao requisito="UC-01" />
-    </>
-  );
+  return <ViagensTela />;
 }
