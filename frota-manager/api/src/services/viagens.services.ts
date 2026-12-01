@@ -1,12 +1,12 @@
 import { prisma } from "../database/prisma.js";
 import { ErroApi } from "../errors/erroApi.js";
-import type { validarAgendamento } from "../dtos/viagens.dto.js";
+import type { AgendamentoViagem } from "../dtos/viagens.dto.js";
 
 export const listar = (motoristaId?: string) => prisma.viagem.findMany({
   where: { ativo: true, ...(motoristaId ? { motoristaId } : {}) }, orderBy: { dataSaida: "asc" }
 });
 
-export function agendar(dados: ReturnType<typeof validarAgendamento>) {
+export function agendar(dados: AgendamentoViagem) {
   return prisma.$transaction(async tx => {
     // Reservas concorrentes do mesmo veículo ou motorista verificam a agenda em sequência.
     await tx.$queryRaw`SELECT id_pk FROM veiculos WHERE id_pk = ${dados.veiculoId} FOR UPDATE`;
@@ -27,7 +27,7 @@ export function agendar(dados: ReturnType<typeof validarAgendamento>) {
   });
 }
 
-export function mudarEstado(id: string, acao: "iniciar" | "concluir" | "cancelar", km?: number) {
+function mudarEstado(id: string, acao: "iniciar" | "concluir" | "cancelar", km?: number) {
   return prisma.$transaction(async tx => {
     await tx.$queryRaw`SELECT id FROM viagens WHERE id = ${id}::uuid FOR UPDATE`;
     const viagem = await tx.viagem.findFirst({ where: { id, ativo: true } });
@@ -54,3 +54,9 @@ export function mudarEstado(id: string, acao: "iniciar" | "concluir" | "cancelar
       : { status: "CONCLUIDA", odometroChegada: km, chegadaReal: new Date() } });
   });
 }
+
+export const iniciar = (id: string, odometroSaida: number) => mudarEstado(id, "iniciar", odometroSaida);
+
+export const concluir = (id: string, odometroChegada: number) => mudarEstado(id, "concluir", odometroChegada);
+
+export const cancelar = (id: string) => mudarEstado(id, "cancelar");

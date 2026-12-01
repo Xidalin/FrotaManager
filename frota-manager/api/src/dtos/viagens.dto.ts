@@ -1,6 +1,15 @@
 import { ErroApi } from "../errors/erroApi.js";
 import { lerId } from "./uuid.js";
 
+export type AgendamentoViagem = {
+  veiculoId: number;
+  motoristaId: string;
+  origem: string;
+  destino: string;
+  dataSaida: Date;
+  previsaoChegada: Date;
+};
+
 function local(valor: unknown) {
   if (typeof valor !== "string" || !valor.trim() || valor.trim().length > 200)
     throw new ErroApi(400, "Informe origem e destino com até 200 caracteres.");
@@ -19,15 +28,18 @@ function instante(valor: unknown) {
   return data;
 }
 
-export function validarAgendamento(body: Record<string, unknown> | undefined) {
-  const veiculoId = body?.veiculoId;
+export function validarAgendamento(body: unknown): AgendamentoViagem {
+  const dados = body && typeof body === "object" && !Array.isArray(body)
+    ? (body as Record<string, unknown>)
+    : undefined;
+  const veiculoId = dados?.veiculoId;
   if (typeof veiculoId !== "number" || !Number.isInteger(veiculoId) || veiculoId < 1 || veiculoId > 2147483647)
     throw new ErroApi(400, "Veículo inválido.");
-  const dataSaida = instante(body?.dataSaida);
-  const previsaoChegada = instante(body?.previsaoChegada);
+  const dataSaida = instante(dados?.dataSaida);
+  const previsaoChegada = instante(dados?.previsaoChegada);
   if (previsaoChegada <= dataSaida) throw new ErroApi(400, "A chegada deve ser posterior à saída.");
-  return { veiculoId, motoristaId: lerId(body?.motoristaId), origem: local(body?.origem),
-    destino: local(body?.destino), dataSaida, previsaoChegada };
+  return { veiculoId, motoristaId: lerId(dados?.motoristaId), origem: local(dados?.origem),
+    destino: local(dados?.destino), dataSaida, previsaoChegada };
 }
 
 export function validarOdometro(valor: unknown) {

@@ -1,6 +1,6 @@
 # API de veículos do FrotaManager
 
-Implementa o schema PostgreSQL do domínio da frota e as APIs de veículos, motoristas e manutenções. O serviço escuta em 127.0.0.1 para desenvolvimento local. A autenticação dos perfis de gestor e motorista está pendente.
+Implementa o schema PostgreSQL do domínio da frota e as APIs de veículos, funcionários, motoristas, manutenções, viagens e ocorrências. O serviço escuta em 127.0.0.1 para desenvolvimento local. A autenticação dos perfis de gestor e motorista está pendente.
 
 ## Verificar sem instalar um banco
 
@@ -86,3 +86,56 @@ Corpo para POST (Content-Type: application/json):
 ```
 
 Placa, tipo e datas são obrigatórios; observações são opcionais. Datas inválidas ou previsão de término anterior ao início retornam 400. Veículo inexistente retorna 404; veículo indisponível retorna 409.
+
+## Viagens (UC-01)
+
+| Método e caminho | Resultado |
+|---|---|
+| GET /viagens | 200 e lista das viagens ativas ordenadas por `dataSaida`. Aceita filtro opcional `?motoristaId={uuid}`. |
+| POST /viagens | 201 e viagem agendada. Verifica disponibilidade do veículo/motorista e conflito de agenda na mesma transação (`RN-01`, `RN-02`). |
+| PATCH /viagens/{id}/iniciar | 200 e viagem em andamento (`EM_ANDAMENTO`). Exige `odometroSaida`; o veículo passa para `EM_VIAGEM`. |
+| PATCH /viagens/{id}/concluir | 200 e viagem concluída (`CONCLUIDA`). Exige `odometroChegada`; o veículo volta para `DISPONIVEL`. |
+| PATCH /viagens/{id}/cancelar | 200 e viagem cancelada (`CANCELADA`), válida apenas para viagens em `AGENDADA`. |
+
+Corpo para POST (Content-Type: application/json):
+
+```json
+{
+  "veiculoId": 1,
+  "motoristaId": "00000000-0000-0000-0000-000000000000",
+  "origem": "Palmas",
+  "destino": "Porto Nacional",
+  "dataSaida": "2026-12-01T12:00:00Z",
+  "previsaoChegada": "2026-12-01T13:00:00Z"
+}
+```
+
+Corpo para `PATCH /viagens/{id}/iniciar` e `PATCH /viagens/{id}/concluir`:
+
+```json
+{"odometroSaida": 60}
+```
+
+```json
+{"odometroChegada": 75}
+```
+
+Campos ou datas ISO com fuso horário inválidos retornam 400. Viagem, veículo ou motorista ativo inexistente retorna 404. Conflito de alocação, manutenção no período ou transição inválida retorna 409. Odômetro inferior ao atual do veículo retorna 422 (`RN-03`).
+
+## Ocorrências (HU-01)
+
+| Método e caminho | Resultado |
+|---|---|
+| GET /viagens/{id}/ocorrencias | 200 e lista das ocorrências ativas da viagem, ordenadas da mais recente para a mais antiga (`criadoEm` desc). |
+| POST /viagens/{id}/ocorrencias | 201 e ocorrência registrada para a viagem. Exige que a viagem esteja `EM_ANDAMENTO`. |
+
+Corpo para POST (Content-Type: application/json):
+
+```json
+{
+  "tipo": "Pneu",
+  "descricao": "Pneu furado no km 42"
+}
+```
+
+ID de viagem inválido, `tipo` vazio/acima de 60 caracteres ou `descricao` vazia retornam 400. Viagem inexistente ou inativa retorna 404. Viagem que não esteja `EM_ANDAMENTO` retorna 409.
