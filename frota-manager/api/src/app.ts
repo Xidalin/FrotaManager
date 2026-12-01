@@ -6,6 +6,7 @@ import { rotasVeiculos } from "./routes/veiculos.routes.js";
 import { rotasFuncionarios } from "./routes/funcionarios.routes.js";
 import { rotasMotoristas } from "./routes/motoristas.routes.js";
 import { rotasManutencoes } from "./routes/manutencoes.routes.js";
+import { rotasViagens } from "./routes/viagens.routes.js";
 
 export const app = express();
 app.use(cors({ origin: process.env.FRONTEND_ORIGIN ?? "http://localhost:3000" }));
@@ -14,6 +15,7 @@ app.use("/veiculos", rotasVeiculos);
 app.use("/funcionarios", rotasFuncionarios);
 app.use("/motoristas", rotasMotoristas);
 app.use("/manutencoes", rotasManutencoes);
+app.use("/viagens", rotasViagens);
 function mensagemDuplicidade(erro: Prisma.PrismaClientKnownRequestError, caminho: string) {
   const detalhe = `${JSON.stringify(erro.meta ?? "")} ${erro.message}`.toLowerCase();
   if (detalhe.includes("placa")) return "Placa já cadastrada.";
