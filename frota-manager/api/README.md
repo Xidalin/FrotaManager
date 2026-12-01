@@ -86,3 +86,40 @@ Corpo para POST (Content-Type: application/json):
 ```
 
 Placa, tipo e datas são obrigatórios; observações são opcionais. Datas inválidas ou previsão de término anterior ao início retornam 400. Veículo inexistente retorna 404; veículo indisponível retorna 409.
+
+## Histórico de viagens
+
+O histórico registra os eventos associados a uma viagem, em ordem cronológica.
+
+### Consultar histórico
+
+`GET /viagens/:id/historico`
+
+Exemplo: `GET /viagens/ID_DA_VIAGEM/historico`
+
+### Registrar parada ou retomada
+
+`POST /viagens/:id/eventos`
+
+A viagem precisa estar em andamento. O campo `evento` aceita `PARADA_REGISTRADA` ou `VIAGEM_RETOMADA`. Os campos `local` e `observacao` são opcionais.
+
+Exemplo de parada:
+
+```json
+{
+  "evento": "PARADA_REGISTRADA",
+  "local": "Posto na estrada",
+  "observacao": "Parada para descanso"
+}
+```
+
+Exemplo de retomada:
+
+```json
+{
+  "evento": "VIAGEM_RETOMADA",
+  "local": "Posto na estrada"
+}
+```
+
+O histórico também registra automaticamente a criação, o início, as ocorrências, a conclusão e o cancelamento da viagem.
