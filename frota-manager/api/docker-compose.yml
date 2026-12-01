@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: frota-manager-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: usuario
+      POSTGRES_PASSWORD: senha_local
+      POSTGRES_DB: frota-manager
+    ports:
+      - "5432:5432"
+    volumes:
+      - frota_manager_pgdata:/var/lib/postgresql/data
+
+volumes:
+  frota_manager_pgdata:

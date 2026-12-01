@@ -32,6 +32,9 @@ const tratarErro: ErrorRequestHandler = (erro, req, res, _next) => {
     res.status(409).json({ erro: mensagemDuplicidade(erro, req.path) });
   else if (erro.type === "entity.parse.failed") res.status(400).json({ erro: "JSON inválido." });
   else if (erro.type === "entity.too.large") res.status(413).json({ erro: "Corpo muito grande." });
-  else res.status(500).json({ erro: "Falha interna ao processar a solicitação." });
+  else {
+    console.error("Erro interno na API:", erro);
+    res.status(500).json({ erro: "Falha interna ao processar a solicitação." });
+  }
 };
 app.use(tratarErro);

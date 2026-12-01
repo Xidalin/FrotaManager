@@ -8,6 +8,7 @@
     "test": "node --import tsx --test test/*.test.ts",
     "postinstall": "prisma skills sync || exit 0",
     "dev": "node --watch --import tsx src/server.ts",
+    "dev:local": "node --import tsx src/devLocal.ts",
     "typecheck": "tsc --noEmit",
     "generate": "prisma generate"
   },
