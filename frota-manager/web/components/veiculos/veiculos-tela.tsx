@@ -98,7 +98,7 @@ export function VeiculosTela() {
               <RefreshCw aria-hidden="true" />
               Atualizar
             </Button>
-            <Button onClick={() => abrirFormulario()}>
+            <Button onClick={() => abrirFormulario()} disabled={carregando || erro !== null}>
               <Plus aria-hidden="true" />
               Novo veículo
             </Button>
@@ -113,7 +113,7 @@ export function VeiculosTela() {
               {item.rotulo}
             </p>
             <p className="mt-2 text-3xl font-bold text-foreground">
-              {carregando ? "–" : item.valor}
+              {carregando || erro ? "–" : item.valor}
             </p>
           </div>
         ))}

@@ -61,6 +61,11 @@ export function VeiculoFormDialog({ aberto, veiculo, onFechar, onSalvo }: Props)
       setErro("Preencha todos os campos.");
       return;
     }
+    // Mesmo formato aceito pela API: ABC1234, ABC-1234 ou Mercosul ABC1D23.
+    if (!/^[A-Z]{3}-?\d[A-Z0-9]\d{2}$/.test(dados.placa)) {
+      setErro("Placa inválida. Use o formato ABC1234 ou ABC1D23.");
+      return;
+    }
     if (!Number.isInteger(dados.ano) || dados.ano < 1000 || dados.ano > 9999) {
       setErro("Informe o ano com quatro dígitos.");
       return;
