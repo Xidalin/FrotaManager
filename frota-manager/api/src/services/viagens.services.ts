@@ -1,7 +1,7 @@
 import { prisma } from "../database/prisma.js";
 import { ErroApi } from "../errors/erroApi.js";
 import type { Prisma } from "../generated/prisma/client.js";
-import type { validarAgendamento } from "../dtos/viagens.dto.js";
+import type { AgendamentoViagem } from "../dtos/viagens.dto.js";
 
 type EventoHistorico =
   | "CRIADA"
@@ -66,7 +66,7 @@ export const listar = (motoristaId?: string) =>
     orderBy: { dataSaida: "asc" },
   });
 
-export function agendar(dados: ReturnType<typeof validarAgendamento>) {
+export function agendar(dados: AgendamentoViagem) {
   return prisma.$transaction(async (tx) => {
     await tx.$queryRaw`
       SELECT id_pk FROM veiculos
@@ -134,7 +134,7 @@ export function agendar(dados: ReturnType<typeof validarAgendamento>) {
   });
 }
 
-export function mudarEstado(
+function mudarEstado(
   id: string,
   acao: "iniciar" | "concluir" | "cancelar",
   km?: number,
@@ -353,3 +353,11 @@ export async function historico(viagemId: string) {
     orderBy: [{ criadoEm: "asc" }, { id: "asc" }],
   });
 }
+
+export const iniciar = (id: string, odometroSaida: number) =>
+  mudarEstado(id, "iniciar", odometroSaida);
+
+export const concluir = (id: string, odometroChegada: number) =>
+  mudarEstado(id, "concluir", odometroChegada);
+
+export const cancelar = (id: string) => mudarEstado(id, "cancelar");

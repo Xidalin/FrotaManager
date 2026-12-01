@@ -5,7 +5,6 @@ import { iniciarApi } from "./api.js";
 test("UC-01: viagem registra histórico e controla alocação e odômetro", async (t) => {
   const api = await iniciarApi(t);
   const { prisma } = await import("../src/database/prisma.js");
-
   const motorista = await prisma.motorista.create({
     data: {
       cnh: "00000000001",
@@ -92,7 +91,24 @@ test("UC-01: viagem registra histórico e controla alocação e odômetro", asyn
 
   assert.equal((await historico()).status, 200);
   assert.equal((await evento("EVENTO_INVALIDO")).status, 400);
+  assert.equal(
+    (
+      await enviar(`/${id}/ocorrencias`, "POST", {
+        tipo: "",
+        descricao: "",
+      })
+    ).status,
+    400,
+  );
   assert.equal((await reportarOcorrencia()).status, 409);
+  assert.equal(
+    (
+      await (
+        await fetch(`${api}/viagens?motoristaId=${motorista.id}`)
+      ).json()
+    ).length,
+    1,
+  );
   assert.equal((await patch("iniciar", { odometroSaida: 60 })).status, 200);
 
   assert.equal((await evento("PARADA_REGISTRADA")).status, 201);
@@ -107,6 +123,18 @@ test("UC-01: viagem registra histórico e controla alocação e odômetro", asyn
   assert.equal((await evento("VIAGEM_RETOMADA")).status, 409);
 
   assert.equal((await reportarOcorrencia()).status, 201);
+  const ocorrencias = (await (
+    await fetch(`${api}/viagens/${id}/ocorrencias`)
+  ).json()) as Array<{ viagemId: string }>;
+  assert.equal(ocorrencias[0]?.viagemId, id);
+  assert.equal(
+    (
+      await fetch(
+        `${api}/viagens/00000000-0000-0000-0000-000000000000/ocorrencias`,
+      )
+    ).status,
+    404,
+  );
   assert.equal((await patch("concluir", { odometroChegada: 59 })).status, 422);
   assert.equal((await patch("concluir", { odometroChegada: 75 })).status, 200);
   assert.equal((await patch("cancelar", {})).status, 409);

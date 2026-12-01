@@ -1,18 +1,15 @@
 import { Router } from "express";
 import { ErroApi } from "../errors/erroApi.js";
 import { lerId } from "../dtos/uuid.js";
-import { validarAgendamento, validarOdometro } from "../dtos/viagens.dto.js";
-import * as viagens from "../services/viagens.services.js";
+import * as viagensController from "../controllers/viagens.controllers.js";
+import * as viagensService from "../services/viagens.services.js";
 
 export const rotasViagens = Router();
 
-rotasViagens.get("/", async (req, res) => {
-  const id = req.query.motoristaId;
-  res.json(id === undefined ? await viagens.listar() : await viagens.listar(lerId(id)));
-});
+rotasViagens.get("/", viagensController.listar);
 
 rotasViagens.get("/:id/historico", async (req, res) => {
-  res.json(await viagens.historico(lerId(req.params.id)));
+  res.json(await viagensService.historico(lerId(req.params.id)));
 });
 
 rotasViagens.post("/:id/eventos", async (req, res) => {
@@ -53,7 +50,7 @@ rotasViagens.post("/:id/eventos", async (req, res) => {
     detalhes.observacao = body.observacao.trim();
   }
 
-  const registro = await viagens.registrarEventoManual(
+  const registro = await viagensService.registrarEventoManual(
     lerId(req.params.id),
     evento,
     detalhes,
@@ -62,30 +59,7 @@ rotasViagens.post("/:id/eventos", async (req, res) => {
   res.status(201).json(registro);
 });
 
-rotasViagens.post("/", async (req, res) => {
-  res.status(201).json(await viagens.agendar(validarAgendamento(req.body)));
-});
-
-rotasViagens.patch("/:id/iniciar", async (req, res) => {
-  res.json(
-    await viagens.mudarEstado(
-      lerId(req.params.id),
-      "iniciar",
-      validarOdometro(req.body?.odometroSaida),
-    ),
-  );
-});
-
-rotasViagens.patch("/:id/concluir", async (req, res) => {
-  res.json(
-    await viagens.mudarEstado(
-      lerId(req.params.id),
-      "concluir",
-      validarOdometro(req.body?.odometroChegada),
-    ),
-  );
-});
-
-rotasViagens.patch("/:id/cancelar", async (req, res) => {
-  res.json(await viagens.mudarEstado(lerId(req.params.id), "cancelar"));
-});
+rotasViagens.post("/", viagensController.agendar);
+rotasViagens.patch("/:id/iniciar", viagensController.iniciar);
+rotasViagens.patch("/:id/concluir", viagensController.concluir);
+rotasViagens.patch("/:id/cancelar", viagensController.cancelar);
