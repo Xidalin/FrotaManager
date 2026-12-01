@@ -1,6 +1,6 @@
 # API de veículos do FrotaManager
 
-Implementa o schema PostgreSQL do domínio da frota e as APIs de veículos, funcionários, motoristas, manutenções e viagens. O serviço escuta em 127.0.0.1 para desenvolvimento local. A autenticação dos perfis de gestor e motorista está pendente.
+Implementa o schema PostgreSQL do domínio da frota e as APIs de veículos, funcionários, motoristas, manutenções, viagens e ocorrências. O serviço escuta em 127.0.0.1 para desenvolvimento local. A autenticação dos perfis de gestor e motorista está pendente.
 
 ## Verificar sem instalar um banco
 
@@ -121,3 +121,21 @@ Corpo para `PATCH /viagens/{id}/iniciar` e `PATCH /viagens/{id}/concluir`:
 ```
 
 Campos ou datas ISO com fuso horário inválidos retornam 400. Viagem, veículo ou motorista ativo inexistente retorna 404. Conflito de alocação, manutenção no período ou transição inválida retorna 409. Odômetro inferior ao atual do veículo retorna 422 (`RN-03`).
+
+## Ocorrências (HU-01)
+
+| Método e caminho | Resultado |
+|---|---|
+| GET /viagens/{id}/ocorrencias | 200 e lista das ocorrências ativas da viagem, ordenadas da mais recente para a mais antiga (`criadoEm` desc). |
+| POST /viagens/{id}/ocorrencias | 201 e ocorrência registrada para a viagem. Exige que a viagem esteja `EM_ANDAMENTO`. |
+
+Corpo para POST (Content-Type: application/json):
+
+```json
+{
+  "tipo": "Pneu",
+  "descricao": "Pneu furado no km 42"
+}
+```
+
+ID de viagem inválido, `tipo` vazio/acima de 60 caracteres ou `descricao` vazia retornam 400. Viagem inexistente ou inativa retorna 404. Viagem que não esteja `EM_ANDAMENTO` retorna 409.

@@ -19,11 +19,13 @@ test("UC-01: alocação, conflito, ciclo da viagem e odômetro", async t => {
   assert.equal((await (await fetch(api+"/viagens?motoristaId="+motorista.id)).json()).length,1);
   const patch = (acao:string, body:unknown) => enviar("/"+id+"/"+acao,"PATCH",body);
   const reportar = () => enviar("/"+id+"/ocorrencias","POST",{tipo:"Pneu",descricao:"Pneu furado"});
+  assert.equal((await enviar("/"+id+"/ocorrencias","POST",{tipo:"",descricao:""})).status,400);
   assert.equal((await reportar()).status,409);
   assert.equal((await patch("iniciar",{odometroSaida:60})).status,200);
   assert.equal((await reportar()).status,201);
   const ocorrencias = await (await fetch(api+"/viagens/"+id+"/ocorrencias")).json();
   assert.equal(ocorrencias[0].viagemId,id);
+  assert.equal((await fetch(api+"/viagens/00000000-0000-0000-0000-000000000000/ocorrencias")).status,404);
   assert.equal((await patch("concluir",{odometroChegada:59})).status,422);
   assert.equal((await patch("concluir",{odometroChegada:75})).status,200);
   assert.equal((await patch("cancelar",{})).status,409);
