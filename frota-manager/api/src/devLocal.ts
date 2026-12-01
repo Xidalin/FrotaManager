@@ -41,6 +41,8 @@ async function iniciar() {
   await socket.start();
 
   process.env["DATABASE_URL"] = `postgresql://postgres:postgres@${socket.getServerConn()}/postgres`;
+  // PGlite aceita 1 conexão ativa por vez; max=1 enfileira requisições simultâneas no pool do pg.
+  process.env["DATABASE_POOL_MAX"] = "1";
 
   const { app } = await import("./app.js");
   const { prisma } = await import("./database/prisma.js");

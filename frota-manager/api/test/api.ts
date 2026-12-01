@@ -21,6 +21,7 @@ export async function iniciarApi(t: TestContext) {
   await socket.start();
   t.after(() => socket.stop());
   process.env.DATABASE_URL = "postgresql://postgres:postgres@" + socket.getServerConn() + "/postgres";
+  process.env.DATABASE_POOL_MAX = "1";
   const { app } = await import("../src/app.js");
   const { prisma } = await import("../src/database/prisma.js");
   t.after(() => prisma.$disconnect());

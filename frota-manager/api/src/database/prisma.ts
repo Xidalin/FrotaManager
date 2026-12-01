@@ -11,4 +11,8 @@ if (!/^postgres(ql)?:\/\//i.test(connectionString)) {
     "DATABASE_URL inválida: use o protocolo postgresql:// (ou postgres://). URLs prisma+postgres:// não são suportadas pelo @prisma/adapter-pg.",
   );
 }
-export const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
+const poolMax = Number(process.env["DATABASE_POOL_MAX"]);
+const poolConfig =
+  Number.isInteger(poolMax) && poolMax > 0 ? { connectionString, max: poolMax } : { connectionString };
+
+export const prisma = new PrismaClient({ adapter: new PrismaPg(poolConfig) });
