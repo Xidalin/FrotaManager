@@ -1,14 +1,5 @@
-import { EmConstrucao } from "@/components/em-construcao";
-import { PageHeader } from "@/components/page-header";
+import { OcorrenciasTela } from "@/components/ocorrencias/ocorrencias-tela";
 
 export default function OcorrenciasPage() {
-  return (
-    <>
-      <PageHeader
-        titulo="Ocorrências"
-        descricao="Imprevistos reportados pelos motoristas durante as viagens."
-      />
-      <EmConstrucao requisito="HU-01" />
-    </>
-  );
+  return <OcorrenciasTela />;
 }
