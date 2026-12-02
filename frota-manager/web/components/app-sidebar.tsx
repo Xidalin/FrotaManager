@@ -9,6 +9,7 @@ import {
   Route,
   TriangleExclamationPoint,
   Truck,
+  UserCog,
   Users,
   Wrench,
   type LucideIcon,
@@ -52,6 +53,12 @@ const grupos: GrupoMenu[] = [
     itens: [
       { titulo: "Frota e Veículos", href: "/veiculos", icone: Car }, // RF-01
       { titulo: "Motoristas", href: "/motoristas", icone: Users }, // RF-01
+      {
+        titulo: "Funcionários",
+        href: "/funcionarios",
+        icone: UserCog,
+        soAdmin: true,
+      },
       { titulo: "Viagens", href: "/viagens", icone: Route }, // UC-01
     ],
   },
