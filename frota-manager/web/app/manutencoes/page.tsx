@@ -1,14 +1,6 @@
-import { EmConstrucao } from "@/components/em-construcao";
-import { PageHeader } from "@/components/page-header";
+import { ManutencoesTela } from "@/components/manutencoes/manutencoes-tela";
 
+// Manutenções (RF-02). A tela é interativa, então fica num componente de cliente.
 export default function ManutencoesPage() {
-  return (
-    <>
-      <PageHeader
-        titulo="Gestão e Controle de Manutenções"
-        descricao="Ordens de serviço, bloqueio temporário do veículo e histórico de revisões."
-      />
-      <EmConstrucao requisito="RF-02" />
-    </>
-  );
+  return <ManutencoesTela />;
 }
