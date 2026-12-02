@@ -394,4 +394,18 @@ test("Segurança aprofundada, idempotência do seed, CORS e casos de borda de RB
     headers: { Origin: "http://malicioso.exemplo", ...headersAdmin },
   });
   assert.equal(corsBloqueado.headers.get("access-control-allow-origin"), null);
+
+  // 9) Health checks públicos e cabeçalhos de segurança.
+  const health = await fetch(`${api}/health`);
+  assert.equal(health.status, 200);
+  assert.equal(health.headers.get("x-powered-by"), null);
+  assert.equal(health.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(health.headers.get("x-frame-options"), "DENY");
+  assert.equal(((await health.json()) as { status: string }).status, "ok");
+
+  const healthDb = await fetch(`${api}/health/db`);
+  assert.equal(healthDb.status, 200);
+  const corpoHealthDb = (await healthDb.json()) as { status: string; banco: string };
+  assert.equal(corpoHealthDb.status, "ok");
+  assert.equal(corpoHealthDb.banco, "conectado");
 });
