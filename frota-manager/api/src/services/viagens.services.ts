@@ -4,16 +4,51 @@ import type {
   AgendamentoViagem,
   CadastroEventoManual,
 } from "../dtos/viagens.dto.js";
+import type { UsuarioAutenticado } from "../middlewares/auth.middleware.js";
 import { registrarHistorico } from "./historicoViagem.services.js";
 
-export const listar = (motoristaId?: string) =>
-  prisma.viagem.findMany({
-    where: { ativo: true, ...(motoristaId ? { motoristaId } : {}) },
+const veiculoResumo = {
+  select: {
+    id: true,
+    placa: true,
+    marca: true,
+    modelo: true,
+    status: true,
+    odometroAtual: true,
+  },
+} as const;
+
+function garantirAcessoViagem(
+  viagem: { motoristaId: string },
+  usuario: UsuarioAutenticado,
+) {
+  if (usuario.role === "MOTORISTA" && viagem.motoristaId !== usuario.motoristaId) {
+    throw new ErroApi(403, "Você não tem permissão para acessar esta viagem.");
+  }
+}
+
+export function listar(usuario: UsuarioAutenticado, motoristaIdFiltro?: string) {
+  if (usuario.role === "MOTORISTA") {
+    if (!usuario.motoristaId) {
+      throw new ErroApi(403, "Cadastro de motorista inativo ou indisponível.");
+    }
+    // RN-04: Motorista visualiza estritamente as próprias viagens, ignorando filtros externos.
+    return prisma.viagem.findMany({
+      where: { ativo: true, motoristaId: usuario.motoristaId },
+      include: { veiculo: veiculoResumo },
+      orderBy: { dataSaida: "asc" },
+    });
+  }
+
+  return prisma.viagem.findMany({
+    where: { ativo: true, ...(motoristaIdFiltro ? { motoristaId: motoristaIdFiltro } : {}) },
+    include: { veiculo: veiculoResumo },
     orderBy: { dataSaida: "asc" },
   });
+}
 
-export function agendar(dados: AgendamentoViagem) {
-  return prisma.$transaction(async (tx) => {
+export function agendar(dados: AgendamentoViagem, usuario: UsuarioAutenticado) {
+  return prisma.$transaction(async tx => {
     await tx.$queryRaw`
       SELECT id_pk FROM veiculos
       WHERE id_pk = ${dados.veiculoId}
@@ -74,7 +109,7 @@ export function agendar(dados: AgendamentoViagem) {
     }
 
     const viagem = await tx.viagem.create({ data: dados });
-    await registrarHistorico(tx, viagem, "CRIADA");
+    await registrarHistorico(tx, viagem, "CRIADA", {}, { id: usuario.id, role: usuario.role });
 
     return viagem;
   });
@@ -83,9 +118,10 @@ export function agendar(dados: AgendamentoViagem) {
 function mudarEstado(
   id: string,
   acao: "iniciar" | "concluir" | "cancelar",
+  usuario: UsuarioAutenticado,
   km?: number,
 ) {
-  return prisma.$transaction(async (tx) => {
+  return prisma.$transaction(async tx => {
     await tx.$queryRaw`
       SELECT id FROM viagens
       WHERE id = ${id}::uuid
@@ -100,6 +136,8 @@ function mudarEstado(
       throw new ErroApi(404, "Viagem não encontrada.");
     }
 
+    garantirAcessoViagem(viagem, usuario);
+
     const esperado = acao === "concluir" ? "EM_ANDAMENTO" : "AGENDADA";
 
     if (viagem.status !== esperado) {
@@ -112,7 +150,13 @@ function mudarEstado(
         data: { status: "CANCELADA" },
       });
 
-      await registrarHistorico(tx, atualizada, "CANCELADA");
+      await registrarHistorico(
+        tx,
+        atualizada,
+        "CANCELADA",
+        {},
+        { id: usuario.id, role: usuario.role },
+      );
       return atualizada;
     }
 
@@ -189,6 +233,8 @@ function mudarEstado(
       tx,
       atualizada,
       iniciar ? "INICIADA" : "CONCLUIDA",
+      {},
+      { id: usuario.id, role: usuario.role },
     );
 
     return atualizada;
@@ -198,8 +244,9 @@ function mudarEstado(
 export function registrarEventoManual(
   viagemId: string,
   dados: CadastroEventoManual,
+  usuario: UsuarioAutenticado,
 ) {
-  return prisma.$transaction(async (tx) => {
+  return prisma.$transaction(async tx => {
     await tx.$queryRaw`
       SELECT id FROM viagens
       WHERE id = ${viagemId}::uuid
@@ -213,6 +260,8 @@ export function registrarEventoManual(
     if (!viagem) {
       throw new ErroApi(404, "Viagem não encontrada.");
     }
+
+    garantirAcessoViagem(viagem, usuario);
 
     if (viagem.status !== "EM_ANDAMENTO") {
       throw new ErroApi(409, "A viagem precisa estar em andamento.");
@@ -242,19 +291,24 @@ export function registrarEventoManual(
       throw new ErroApi(409, "Não há uma parada para retomar.");
     }
 
-    return registrarHistorico(tx, viagem, dados.evento, dados.detalhes);
+    return registrarHistorico(tx, viagem, dados.evento, dados.detalhes, {
+      id: usuario.id,
+      role: usuario.role,
+    });
   });
 }
 
-export async function historico(viagemId: string) {
+export async function historico(viagemId: string, usuario: UsuarioAutenticado) {
   const viagem = await prisma.viagem.findFirst({
     where: { id: viagemId, ativo: true },
-    select: { id: true },
+    select: { id: true, motoristaId: true },
   });
 
   if (!viagem) {
     throw new ErroApi(404, "Viagem não encontrada.");
   }
+
+  garantirAcessoViagem(viagem, usuario);
 
   return prisma.historicoViagem.findMany({
     where: { viagemId, ativo: true },
@@ -262,10 +316,11 @@ export async function historico(viagemId: string) {
   });
 }
 
-export const iniciar = (id: string, odometroSaida: number) =>
-  mudarEstado(id, "iniciar", odometroSaida);
+export const iniciar = (id: string, odometroSaida: number, usuario: UsuarioAutenticado) =>
+  mudarEstado(id, "iniciar", usuario, odometroSaida);
 
-export const concluir = (id: string, odometroChegada: number) =>
-  mudarEstado(id, "concluir", odometroChegada);
+export const concluir = (id: string, odometroChegada: number, usuario: UsuarioAutenticado) =>
+  mudarEstado(id, "concluir", usuario, odometroChegada);
 
-export const cancelar = (id: string) => mudarEstado(id, "cancelar");
+export const cancelar = (id: string, usuario: UsuarioAutenticado) =>
+  mudarEstado(id, "cancelar", usuario);

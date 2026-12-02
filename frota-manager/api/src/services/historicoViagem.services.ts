@@ -1,4 +1,5 @@
 import type { Prisma } from "../generated/prisma/client.js";
+import type { PapelUsuario } from "../utils/jwt.js";
 
 export type EventoHistorico =
   | "CRIADA"
@@ -8,6 +9,11 @@ export type EventoHistorico =
   | "VIAGEM_RETOMADA"
   | "CONCLUIDA"
   | "CANCELADA";
+
+export type AutorHistorico = {
+  id: string;
+  role: PapelUsuario;
+};
 
 export type DadosViagemHistorico = {
   id: string;
@@ -28,6 +34,7 @@ export function registrarHistorico(
   viagem: DadosViagemHistorico,
   evento: EventoHistorico,
   detalhes: Record<string, string> = {},
+  autor?: AutorHistorico,
 ) {
   const dados = {
     viagem: {
@@ -44,6 +51,7 @@ export function registrarHistorico(
       status: viagem.status,
     },
     detalhes,
+    ...(autor === undefined ? {} : { autor }),
   };
 
   return tx.historicoViagem.create({

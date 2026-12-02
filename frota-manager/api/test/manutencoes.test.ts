@@ -1,13 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { iniciarApi } from "./api.js";
+import { criarUsuarioELogar, iniciarApi } from "./api.js";
 
 test("RF-02: cadastrar e concluir manutenção atualiza disponibilidade do veículo", async t => {
   const api = await iniciarApi(t);
+  const sessao = await criarUsuarioELogar(api, {
+    cpf: "66600011122",
+    role: "FUNCIONARIO",
+  });
 
   const veiculoResposta = await fetch(api + "/veiculos", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...sessao.headers },
     body: JSON.stringify({
       placa: "ABC1D23",
       modelo: "Uno",
@@ -20,7 +24,7 @@ test("RF-02: cadastrar e concluir manutenção atualiza disponibilidade do veíc
 
   const manutencaoResposta = await fetch(api + "/manutencoes", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...sessao.headers },
     body: JSON.stringify({
       placa: "ABC1D23",
       tipo: "PREVENTIVA",
@@ -37,7 +41,7 @@ test("RF-02: cadastrar e concluir manutenção atualiza disponibilidade do veíc
 
   const duplicada = await fetch(api + "/manutencoes", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...sessao.headers },
     body: JSON.stringify({
       placa: "ABC1D23",
       tipo: "CORRETIVA",
@@ -49,7 +53,7 @@ test("RF-02: cadastrar e concluir manutenção atualiza disponibilidade do veíc
 
   const conclusao = await fetch(
     api + `/manutencoes/${manutencao.id}/concluir`,
-    { method: "PATCH" },
+    { method: "PATCH", headers: sessao.headers },
   );
   assert.equal(conclusao.status, 200);
 
