@@ -40,3 +40,21 @@ export function listarManutencoes() {
 export function manutencaoAberta(m: Manutencao) {
   return m.status === "AGENDADA" || m.status === "EM_ANDAMENTO";
 }
+
+export type DadosManutencao = {
+  placa: string;
+  tipo: TipoManutencao;
+  dataInicio: string; // ISO com fuso
+  previsaoTermino: string;
+  observacoes?: string;
+};
+
+/** Abre a manutenção. O veículo precisa estar DISPONIVEL e passa a EM_MANUTENCAO (RF-02). */
+export function cadastrarManutencao(dados: DadosManutencao) {
+  return chamarApi<Manutencao>("/manutencoes", { metodo: "POST", corpo: dados });
+}
+
+/** Conclui a manutenção. O veículo volta a DISPONIVEL. */
+export function concluirManutencao(id: string) {
+  return chamarApi<Manutencao>(`/manutencoes/${id}/concluir`, { metodo: "PATCH" });
+}
