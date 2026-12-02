@@ -14,10 +14,10 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { useAuth } from "@/components/auth/auth-provider";
 import {
   Sidebar,
   SidebarContent,
-  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
@@ -31,6 +31,8 @@ type ItemMenu = {
   titulo: string;
   href: string;
   icone: LucideIcon;
+  /** true = só aparece para o ADMIN (a API também bloqueia os outros perfis). */
+  soAdmin?: boolean;
 };
 
 type GrupoMenu = {
@@ -62,7 +64,12 @@ const grupos: GrupoMenu[] = [
         href: "/ocorrencias",
         icone: TriangleExclamationPoint,
       }, // HU-01
-      { titulo: "Relatórios", href: "/relatorios", icone: FileChartColumn }, // RF-03
+      {
+        titulo: "Relatórios",
+        href: "/relatorios",
+        icone: FileChartColumn,
+        soAdmin: true,
+      }, // RF-03
     ],
   },
 ];
@@ -75,6 +82,8 @@ function estaAtivo(pathname: string, href: string) {
 
 export function AppSidebar() {
   const pathname = usePathname();
+  const { usuario } = useAuth();
+  const ehAdmin = usuario?.role === "ADMIN";
 
   return (
     <Sidebar>
@@ -100,51 +109,36 @@ export function AppSidebar() {
             </SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
-                {grupo.itens.map((item) => {
-                  const ativo = estaAtivo(pathname, item.href);
-                  return (
-                    <SidebarMenuItem key={item.href}>
-                      <SidebarMenuButton
-                        asChild
-                        className={
-                          ativo
-                            ? "bg-sidebar-primary font-medium text-sidebar-primary-foreground hover:bg-sidebar-primary/90 hover:text-sidebar-primary-foreground"
-                            : undefined
-                        }
-                      >
-                        <Link
-                          href={item.href}
-                          aria-current={ativo ? "page" : undefined}
+                {grupo.itens
+                  .filter((item) => !item.soAdmin || ehAdmin)
+                  .map((item) => {
+                    const ativo = estaAtivo(pathname, item.href);
+                    return (
+                      <SidebarMenuItem key={item.href}>
+                        <SidebarMenuButton
+                          asChild
+                          className={
+                            ativo
+                              ? "bg-sidebar-primary font-medium text-sidebar-primary-foreground hover:bg-sidebar-primary/90 hover:text-sidebar-primary-foreground"
+                              : undefined
+                          }
                         >
-                          <item.icone aria-hidden="true" />
-                          <span>{item.titulo}</span>
-                        </Link>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  );
-                })}
+                          <Link
+                            href={item.href}
+                            aria-current={ativo ? "page" : undefined}
+                          >
+                            <item.icone aria-hidden="true" />
+                            <span>{item.titulo}</span>
+                          </Link>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    );
+                  })}
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
         ))}
       </SidebarContent>
-
-      <SidebarFooter className="border-t border-sidebar-border p-3">
-        {/* Usuário fixo até a autenticação existir (capítulo 13) */}
-        <div className="flex items-center gap-3 rounded-lg bg-muted px-3 py-2">
-          <div className="flex size-8 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
-            GF
-          </div>
-          <div className="min-w-0 leading-tight">
-            <p className="truncate text-sm font-medium text-foreground">
-              Gestor da Frota
-            </p>
-            <p className="truncate text-xs text-muted-foreground">
-              gestao@empresa.com
-            </p>
-          </div>
-        </div>
-      </SidebarFooter>
     </Sidebar>
   );
 }

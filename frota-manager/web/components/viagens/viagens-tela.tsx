@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { CircleCheck, Play, Plus, RefreshCw, X } from "lucide-react";
 
+import { useAuth } from "@/components/auth/auth-provider";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -55,6 +56,10 @@ type Modal =
 
 // Tela "Viagens" (UC-01): agendar, iniciar, concluir e cancelar viagens.
 export function ViagensTela() {
+  // Iniciar e concluir são ações do motorista (app). No site, só o ADMIN pode, em contingência;
+  // para o FUNCIONARIO a API responde 403, então os botões nem aparecem.
+  const { usuario } = useAuth();
+  const ehAdmin = usuario?.role === "ADMIN";
   const [viagens, setViagens] = useState<Viagem[]>([]);
   const [veiculos, setVeiculos] = useState<Veiculo[]>([]);
   const [motoristas, setMotoristas] = useState<Motorista[]>([]);
@@ -129,7 +134,11 @@ export function ViagensTela() {
     <>
       <PageHeader
         titulo="Viagens"
-        descricao="Agendamento de viagens com alocação de veículo e motorista (UC-01)."
+        descricao={
+          ehAdmin
+            ? "Agendamento de viagens com alocação de veículo e motorista (UC-01). Como administrador, você também pode iniciar e concluir viagens em contingência."
+            : "Agendamento de viagens com alocação de veículo e motorista (UC-01). O início e a conclusão são registrados pelo motorista no aplicativo."
+        }
         acoes={
           <>
             <Button variant="outline" onClick={atualizar} disabled={carregando}>
@@ -258,14 +267,16 @@ export function ViagensTela() {
                       <div className="flex justify-end gap-1">
                         {viagem.status === "AGENDADA" ? (
                           <>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => setModal({ tipo: "iniciar", viagem })}
-                            >
-                              <Play aria-hidden="true" />
-                              Iniciar
-                            </Button>
+                            {ehAdmin ? (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => setModal({ tipo: "iniciar", viagem })}
+                              >
+                                <Play aria-hidden="true" />
+                                Iniciar
+                              </Button>
+                            ) : null}
                             <Button
                               variant="ghost"
                               size="icon"
@@ -276,7 +287,7 @@ export function ViagensTela() {
                               <X aria-hidden="true" />
                             </Button>
                           </>
-                        ) : viagem.status === "EM_ANDAMENTO" ? (
+                        ) : viagem.status === "EM_ANDAMENTO" && ehAdmin ? (
                           <Button
                             size="sm"
                             variant="outline"
