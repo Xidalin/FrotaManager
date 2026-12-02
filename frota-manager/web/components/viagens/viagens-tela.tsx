@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CircleCheck, Play, Plus, RefreshCw, X } from "lucide-react";
+import { CircleCheck, Clock, Play, Plus, RefreshCw, X } from "lucide-react";
 
 import { useAuth } from "@/components/auth/auth-provider";
 import { PageHeader } from "@/components/page-header";
@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/table";
 import { AgendarViagemDialog } from "@/components/viagens/agendar-viagem-dialog";
 import { CancelarViagemDialog } from "@/components/viagens/cancelar-viagem-dialog";
+import { HistoricoViagemSheet } from "@/components/viagens/historico-viagem-sheet";
 import { OdometroViagemDialog } from "@/components/viagens/odometro-viagem-dialog";
 import { mensagemDeErro } from "@/lib/api";
 import { listarMotoristas, type Motorista } from "@/lib/motoristas";
@@ -52,7 +53,7 @@ const filtros: { valor: StatusViagem | "TODAS"; rotulo: string }[] = [
 type Modal =
   | null
   | { tipo: "agendar"; chave: number }
-  | { tipo: "iniciar" | "concluir" | "cancelar"; viagem: Viagem };
+  | { tipo: "iniciar" | "concluir" | "cancelar" | "historico"; viagem: Viagem };
 
 // Tela "Viagens" (UC-01): agendar, iniciar, concluir e cancelar viagens.
 export function ViagensTela() {
@@ -265,6 +266,15 @@ export function ViagensTela() {
                     </TableCell>
                     <TableCell className="pr-4">
                       <div className="flex justify-end gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => setModal({ tipo: "historico", viagem })}
+                          aria-label={`Histórico da viagem ${viagem.origem} para ${viagem.destino}`}
+                          title="Histórico"
+                        >
+                          <Clock aria-hidden="true" />
+                        </Button>
                         {viagem.status === "AGENDADA" ? (
                           <>
                             {ehAdmin ? (
@@ -327,6 +337,18 @@ export function ViagensTela() {
           odometroAtual={veiculoPorId.get(modal.viagem.veiculoId)?.quilometragem ?? null}
           onFechar={() => setModal(null)}
           onConcluido={aposAcao}
+        />
+      ) : null}
+
+      {modal?.tipo === "historico" ? (
+        <HistoricoViagemSheet
+          key={modal.viagem.id}
+          viagem={modal.viagem}
+          rotuloVeiculo={rotuloVeiculo(modal.viagem.veiculoId)}
+          nomeMotorista={
+            motoristaPorId.get(modal.viagem.motoristaId)?.funcionario.nome ?? "Motorista inativo"
+          }
+          onFechar={() => setModal(null)}
         />
       ) : null}
 
