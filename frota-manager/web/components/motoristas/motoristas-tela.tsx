@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 
+import { useAuth } from "@/components/auth/auth-provider";
 import { InativarMotoristaDialog } from "@/components/motoristas/inativar-motorista-dialog";
 import { MotoristaFormDialog } from "@/components/motoristas/motorista-form-dialog";
 import { PageHeader } from "@/components/page-header";
@@ -25,6 +26,7 @@ type Formulario = { aberto: false } | { aberto: true; motorista?: Motorista; cha
 
 // Tela "Motoristas" (RF-01): lista, cadastro, edição da habilitação e inativação.
 export function MotoristasTela() {
+  const { usuario } = useAuth();
   const [motoristas, setMotoristas] = useState<Motorista[]>([]);
   const [funcionarios, setFuncionarios] = useState<Funcionario[]>([]);
   const [carregando, setCarregando] = useState(true);
@@ -92,8 +94,14 @@ export function MotoristasTela() {
 
   // Funcionários ativos que nunca tiveram cadastro de motorista (ativo ou inativo).
   const idsComMotorista = new Set(motoristas.map((m) => m.funcionarioId));
+  // Fora da lista: administradores (a API responde 409) e o próprio usuário logado,
+  // porque virar motorista tira o acesso ao site (motorista só entra pelo aplicativo).
   const funcionariosLivres = funcionarios.filter(
-    (f) => !f.possuiMotorista && !idsComMotorista.has(f.id),
+    (f) =>
+      !f.possuiMotorista &&
+      !idsComMotorista.has(f.id) &&
+      f.role !== "ADMIN" &&
+      f.id !== usuario?.id,
   );
 
   const indicadores = [

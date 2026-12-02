@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CircleCheck, Play, Plus, RefreshCw, X } from "lucide-react";
+import { CircleCheck, Clock, Play, Plus, RefreshCw, X } from "lucide-react";
 
+import { useAuth } from "@/components/auth/auth-provider";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,6 +17,7 @@ import {
 } from "@/components/ui/table";
 import { AgendarViagemDialog } from "@/components/viagens/agendar-viagem-dialog";
 import { CancelarViagemDialog } from "@/components/viagens/cancelar-viagem-dialog";
+import { HistoricoViagemSheet } from "@/components/viagens/historico-viagem-sheet";
 import { OdometroViagemDialog } from "@/components/viagens/odometro-viagem-dialog";
 import { mensagemDeErro } from "@/lib/api";
 import { listarMotoristas, type Motorista } from "@/lib/motoristas";
@@ -51,10 +53,14 @@ const filtros: { valor: StatusViagem | "TODAS"; rotulo: string }[] = [
 type Modal =
   | null
   | { tipo: "agendar"; chave: number }
-  | { tipo: "iniciar" | "concluir" | "cancelar"; viagem: Viagem };
+  | { tipo: "iniciar" | "concluir" | "cancelar" | "historico"; viagem: Viagem };
 
 // Tela "Viagens" (UC-01): agendar, iniciar, concluir e cancelar viagens.
 export function ViagensTela() {
+  // Iniciar e concluir são ações do motorista (app). No site, só o ADMIN pode, em contingência;
+  // para o FUNCIONARIO a API responde 403, então os botões nem aparecem.
+  const { usuario } = useAuth();
+  const ehAdmin = usuario?.role === "ADMIN";
   const [viagens, setViagens] = useState<Viagem[]>([]);
   const [veiculos, setVeiculos] = useState<Veiculo[]>([]);
   const [motoristas, setMotoristas] = useState<Motorista[]>([]);
@@ -129,7 +135,11 @@ export function ViagensTela() {
     <>
       <PageHeader
         titulo="Viagens"
-        descricao="Agendamento de viagens com alocação de veículo e motorista (UC-01)."
+        descricao={
+          ehAdmin
+            ? "Agendamento de viagens com alocação de veículo e motorista (UC-01). Como administrador, você também pode iniciar e concluir viagens em contingência."
+            : "Agendamento de viagens com alocação de veículo e motorista (UC-01). O início e a conclusão são registrados pelo motorista no aplicativo."
+        }
         acoes={
           <>
             <Button variant="outline" onClick={atualizar} disabled={carregando}>
@@ -256,16 +266,27 @@ export function ViagensTela() {
                     </TableCell>
                     <TableCell className="pr-4">
                       <div className="flex justify-end gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => setModal({ tipo: "historico", viagem })}
+                          aria-label={`Histórico da viagem ${viagem.origem} para ${viagem.destino}`}
+                          title="Histórico"
+                        >
+                          <Clock aria-hidden="true" />
+                        </Button>
                         {viagem.status === "AGENDADA" ? (
                           <>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => setModal({ tipo: "iniciar", viagem })}
-                            >
-                              <Play aria-hidden="true" />
-                              Iniciar
-                            </Button>
+                            {ehAdmin ? (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => setModal({ tipo: "iniciar", viagem })}
+                              >
+                                <Play aria-hidden="true" />
+                                Iniciar
+                              </Button>
+                            ) : null}
                             <Button
                               variant="ghost"
                               size="icon"
@@ -276,7 +297,7 @@ export function ViagensTela() {
                               <X aria-hidden="true" />
                             </Button>
                           </>
-                        ) : viagem.status === "EM_ANDAMENTO" ? (
+                        ) : viagem.status === "EM_ANDAMENTO" && ehAdmin ? (
                           <Button
                             size="sm"
                             variant="outline"
@@ -316,6 +337,18 @@ export function ViagensTela() {
           odometroAtual={veiculoPorId.get(modal.viagem.veiculoId)?.quilometragem ?? null}
           onFechar={() => setModal(null)}
           onConcluido={aposAcao}
+        />
+      ) : null}
+
+      {modal?.tipo === "historico" ? (
+        <HistoricoViagemSheet
+          key={modal.viagem.id}
+          viagem={modal.viagem}
+          rotuloVeiculo={rotuloVeiculo(modal.viagem.veiculoId)}
+          nomeMotorista={
+            motoristaPorId.get(modal.viagem.motoristaId)?.funcionario.nome ?? "Motorista inativo"
+          }
+          onFechar={() => setModal(null)}
         />
       ) : null}
 

@@ -1,5 +1,8 @@
 // Ponto único de comunicação com a API (backend Express).
 // Toda tela chama a API por aqui, para tratar erros sempre do mesmo jeito.
+// Também é aqui que o token de acesso (JWT) vai em toda requisição.
+
+import { EVENTO_SESSAO_ENCERRADA, lerToken, limparToken } from "@/lib/sessao";
 
 const URL_DA_API = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:3001";
 
@@ -16,16 +19,25 @@ export class ErroDaApi extends Error {
 
 export async function chamarApi<T>(
   caminho: string,
-  opcoes: { metodo?: "GET" | "POST" | "PATCH" | "DELETE"; corpo?: unknown } = {},
+  opcoes: {
+    metodo?: "GET" | "POST" | "PATCH" | "DELETE";
+    corpo?: unknown;
+    /** false só no login, que é a única rota aberta da API. */
+    autenticado?: boolean;
+  } = {},
 ): Promise<T> {
-  const { metodo = "GET", corpo } = opcoes;
+  const { metodo = "GET", corpo, autenticado = true } = opcoes;
+
+  const cabecalhos: Record<string, string> = {};
+  if (corpo !== undefined) cabecalhos["Content-Type"] = "application/json";
+  const token = autenticado ? lerToken() : null;
+  if (token) cabecalhos["Authorization"] = `Bearer ${token}`;
 
   let resposta: Response;
   try {
     resposta = await fetch(`${URL_DA_API}${caminho}`, {
       method: metodo,
-      // O cabeçalho JSON só vai quando há corpo, para evitar requisições extras do navegador.
-      headers: corpo === undefined ? undefined : { "Content-Type": "application/json" },
+      headers: cabecalhos,
       body: corpo === undefined ? undefined : JSON.stringify(corpo),
     });
   } catch {
@@ -34,6 +46,13 @@ export async function chamarApi<T>(
       0,
       "Não foi possível conectar à API. Verifique se o backend está rodando.",
     );
+  }
+
+  // 401 numa rota protegida = sessão inválida (token expirado, usuário inativado ou perfil alterado).
+  // Apaga o token e avisa o AuthProvider, que leva o usuário de volta ao login.
+  if (resposta.status === 401 && autenticado && typeof window !== "undefined") {
+    limparToken();
+    window.dispatchEvent(new Event(EVENTO_SESSAO_ENCERRADA));
   }
 
   // 204 = sucesso sem conteúdo (ex.: inativação).
