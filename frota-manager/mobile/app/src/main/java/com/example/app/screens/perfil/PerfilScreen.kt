@@ -11,17 +11,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.format.TextStyle
 
+@Preview(showBackground = true)
 @Composable
 fun CampoInfo(){
-
-    var texto by remember { mutableStateOf("") }
     
     Row() {
         Text("Email", fontSize = 10.sp)
-
+        
     }
 }
