@@ -1,15 +1,21 @@
 import { pathToFileURL } from "node:url";
 import type { PrismaClient } from "../src/generated/prisma/client.js";
+import { gerarHashSenha } from "../src/utils/senha.js";
 
 const MANUTENCAO_ATIVA_ID = "00000000-0000-4000-8000-000000000001";
 const MANUTENCAO_CONCLUIDA_ID = "00000000-0000-4000-8000-000000000002";
 
+/** Senha padrão usada apenas para facilitar testes e desenvolvimento local. */
+export const SENHA_PADRAO_SEED = "123456";
+
 /**
- * Popula apenas os modelos que já possuem rotas na API:
- * Veiculo, Funcionario, Motorista e Manutencao.
+ * Popula dados iniciais do domínio:
+ * Veiculo, Funcionario (com roles ADMIN, FUNCIONARIO e MOTORISTA + senhaHash), Motorista e Manutencao.
  * Idempotente: pode ser executado várias vezes sem duplicar registros.
  */
 export async function executarSeed(prisma: PrismaClient) {
+  const senhaHashPadrao = await gerarHashSenha(SENHA_PADRAO_SEED);
+
   const veiculosSeed = [
     {
       placa: "ABC1D23",
@@ -57,10 +63,21 @@ export async function executarSeed(prisma: PrismaClient) {
 
   const funcionariosSeed = [
     {
+      nome: "Carlos Gestor da Frota",
+      cpf: "00011122233",
+      cargo: "Gestor de Frota",
+      email: "admin@frotamanager.local",
+      role: "ADMIN" as const,
+      senhaHash: senhaHashPadrao,
+      inicioContrato: new Date("2022-01-10T00:00:00.000Z"),
+    },
+    {
       nome: "Carlos Eduardo Silva",
       cpf: "11122233344",
       cargo: "Motorista",
       email: "carlos.silva@frotamanager.local",
+      role: "MOTORISTA" as const,
+      senhaHash: senhaHashPadrao,
       inicioContrato: new Date("2023-03-10T00:00:00.000Z"),
     },
     {
@@ -68,6 +85,8 @@ export async function executarSeed(prisma: PrismaClient) {
       cpf: "22233344455",
       cargo: "Motorista",
       email: "mariana.lima@frotamanager.local",
+      role: "MOTORISTA" as const,
+      senhaHash: senhaHashPadrao,
       inicioContrato: new Date("2024-01-15T00:00:00.000Z"),
     },
     {
@@ -75,6 +94,8 @@ export async function executarSeed(prisma: PrismaClient) {
       cpf: "33344455566",
       cargo: "Auxiliar de Logística",
       email: "joao.alves@frotamanager.local",
+      role: "FUNCIONARIO" as const,
+      senhaHash: senhaHashPadrao,
       inicioContrato: new Date("2025-02-01T00:00:00.000Z"),
     },
   ];
@@ -83,7 +104,10 @@ export async function executarSeed(prisma: PrismaClient) {
   for (const f of funcionariosSeed) {
     const registro = await prisma.funcionario.upsert({
       where: { cpf: f.cpf },
-      update: {},
+      update: {
+        role: f.role,
+        senhaHash: f.senhaHash,
+      },
       create: f,
     });
     funcionarios.set(registro.cpf, registro.id);

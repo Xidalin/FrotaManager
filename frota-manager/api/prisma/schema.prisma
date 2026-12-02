@@ -38,18 +38,27 @@ enum StatusManutencao {
   CANCELADA
 }
 
+enum Role {
+  ADMIN
+  FUNCIONARIO
+  MOTORISTA
+}
+
 model Funcionario {
   id             String     @id @default(uuid()) @db.Uuid
   nome           String     @db.VarChar(150)
   cpf            String     @unique @db.VarChar(11)
   cargo          String     @db.VarChar(80)
   email          String?    @unique @db.VarChar(254)
+  senhaHash      String?    @map("senha_hash") @db.VarChar(255)
+  role           Role       @default(FUNCIONARIO)
   inicioContrato DateTime   @map("inicio_contrato") @db.Date
   ativo          Boolean    @default(true)
   criadoEm       DateTime   @default(now()) @map("criado_em") @db.Timestamptz(3)
   atualizadoEm   DateTime   @default(now()) @updatedAt @map("atualizado_em") @db.Timestamptz(3)
   motorista      Motorista?
 
+  @@index([role, ativo])
   @@map("funcionarios")
 }
 
