@@ -1,16 +1,7 @@
-import { EmConstrucao } from "@/components/em-construcao";
-import { PageHeader } from "@/components/page-header";
+import { DashboardTela } from "@/components/dashboard/dashboard-tela";
 
-// Dashboard Executivo. Pela decisão da equipe, mostra só o que o sistema calcula:
-// total da frota, disponíveis, em viagem e em manutenção.
+// Dashboard Executivo: só mostra o que o sistema calcula a partir dos dados da API
+// (frota por status, motoristas, viagens, manutenções e pontos de atenção).
 export default function DashboardPage() {
-  return (
-    <>
-      <PageHeader
-        titulo="Dashboard Executivo"
-        descricao="Visão consolidada da frota e da disponibilidade dos veículos."
-      />
-      <EmConstrucao requisito="RF-03" />
-    </>
-  );
+  return <DashboardTela />;
 }
