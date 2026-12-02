@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Truck } from "lucide-react";
+import Image from "next/image";
 
 import { useAuth } from "@/components/auth/auth-provider";
 import { Button } from "@/components/ui/button";
@@ -40,14 +40,17 @@ export default function LoginPage() {
   return (
     <main className="flex min-h-svh items-center justify-center bg-background p-4">
       <div className="w-full max-w-sm">
-        <div className="mb-6 flex flex-col items-center gap-3 text-center">
-          <div className="flex size-11 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-            <Truck className="size-6" aria-hidden="true" />
-          </div>
-          <div>
-            <h1 className="text-xl font-bold text-foreground">FrotaManager</h1>
-            <p className="text-sm text-muted-foreground">Gestão de frotas · acesso do gestor</p>
-          </div>
+        <div className="mb-6 flex flex-col items-center gap-2 text-center">
+          <h1 className="sr-only">FrotaManager</h1>
+          <Image
+            src="/marca/logo-frota.png"
+            alt="Logotipo do FrotaManager: caminhão com o nome Frota Manager"
+            width={765}
+            height={260}
+            priority
+            className="h-auto w-72"
+          />
+          <p className="text-sm text-muted-foreground">Gestão de frotas · acesso do gestor</p>
         </div>
 
         <form

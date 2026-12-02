@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -8,7 +9,6 @@ import {
   LayoutGrid,
   Route,
   TriangleExclamationPoint,
-  Truck,
   UserCog,
   Users,
   Wrench,
@@ -95,17 +95,21 @@ export function AppSidebar() {
   return (
     <Sidebar>
       <SidebarHeader className="border-b border-sidebar-border px-4 py-4">
-        <div className="flex items-center gap-3">
-          <div className="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-            <Truck className="size-5" aria-hidden="true" />
-          </div>
-          <div className="leading-tight">
-            <p className="text-sm font-bold text-foreground">FROTAMANAGER</p>
-            <p className="text-[11px] tracking-wide text-muted-foreground uppercase">
-              Gestão de frotas
-            </p>
-          </div>
-        </div>
+        {/* Marca do FrotaManager (identidade visual do grupo) */}
+        <Link
+          href="/"
+          aria-label="FrotaManager, ir para o início"
+          className="block w-fit"
+        >
+          <Image
+            src="/marca/marca-frota.png"
+            alt="FrotaManager"
+            width={482}
+            height={178}
+            priority
+            className="h-11 w-auto"
+          />
+        </Link>
       </SidebarHeader>
 
       <SidebarContent className="px-2 py-2">
