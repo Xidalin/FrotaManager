@@ -1,5 +1,6 @@
 import express, { type ErrorRequestHandler } from "express";
 import cors from "cors";
+import { prisma } from "./database/prisma.js";
 import { ErroApi } from "./errors/erroApi.js";
 import { Prisma } from "./generated/prisma/client.js";
 import { rotasAuth } from "./routes/auth.routes.js";
@@ -27,6 +28,19 @@ function obterOrigensPermitidas(): string[] {
 export const app = express();
 const origensPermitidas = new Set(obterOrigensPermitidas());
 
+app.set("trust proxy", 1);
+app.disable("x-powered-by");
+
+app.use((req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "no-referrer");
+  if (req.secure || process.env["NODE_ENV"] === "production") {
+    res.setHeader("Strict-Transport-Security", "max-age=15552000; includeSubDomains");
+  }
+  next();
+});
+
 app.use(
   cors({
     origin(origem, callback) {
@@ -40,6 +54,20 @@ app.use(
   }),
 );
 app.use(express.json());
+
+app.get("/health", (_req, res) => {
+  res.status(200).json({ status: "ok", timestamp: new Date().toISOString() });
+});
+
+app.get("/health/db", async (_req, res) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    res.status(200).json({ status: "ok", banco: "conectado", timestamp: new Date().toISOString() });
+  } catch (erro) {
+    console.error("Falha na verificação de saúde do banco:", erro);
+    res.status(503).json({ status: "erro", banco: "indisponivel" });
+  }
+});
 
 app.use("/auth", rotasAuth);
 app.use("/veiculos", rotasVeiculos);
