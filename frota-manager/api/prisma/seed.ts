@@ -2,19 +2,157 @@ import { pathToFileURL } from "node:url";
 import type { PrismaClient } from "../src/generated/prisma/client.js";
 import { gerarHashSenha } from "../src/utils/senha.js";
 
-const MANUTENCAO_ATIVA_ID = "00000000-0000-4000-8000-000000000001";
-const MANUTENCAO_CONCLUIDA_ID = "00000000-0000-4000-8000-000000000002";
-
-/** Senha padrão usada apenas para facilitar testes e desenvolvimento local. */
-export const SENHA_PADRAO_SEED = "123456";
+export const SEED_IDS = {
+  manutencaoAtiva: "00000000-0000-4000-8000-000000000001",
+  manutencaoConcluida: "00000000-0000-4000-8000-000000000002",
+  viagemConcluida: "00000000-0000-4000-8000-000000000101",
+  viagemAgendada: "00000000-0000-4000-8000-000000000102",
+  ocorrenciaDemo: "00000000-0000-4000-8000-000000000201",
+  historicoAgendada: "00000000-0000-4000-8000-000000000301",
+  historicoIniciada: "00000000-0000-4000-8000-000000000302",
+  historicoConcluida: "00000000-0000-4000-8000-000000000303",
+} as const;
 
 /**
- * Popula dados iniciais do domínio:
- * Veiculo, Funcionario (com roles ADMIN, FUNCIONARIO e MOTORISTA + senhaHash), Motorista e Manutencao.
- * Idempotente: pode ser executado várias vezes sem duplicar registros.
+ * Senha padrão usada em desenvolvimento, testes automatizados e implantações demo
+ * quando variáveis SEED_*_PASSWORD não são definidas.
  */
-export async function executarSeed(prisma: PrismaClient) {
-  const senhaHashPadrao = await gerarHashSenha(SENHA_PADRAO_SEED);
+export const SENHA_PADRAO_SEED = "Frota@2026";
+
+export type ModoSeed = "demo" | "prod";
+
+export type OpcoesSeed = {
+  modo?: ModoSeed;
+  senhaAdmin?: string;
+  senhaFuncionario?: string;
+  senhaMotorista?: string;
+};
+
+function validarSenhaSeed(senha: string, nomeVariavel: string): string {
+  const limpa = senha.trim();
+  if (limpa.length < 6 || limpa.length > 128) {
+    throw new Error(`${nomeVariavel} deve ter entre 6 e 128 caracteres.`);
+  }
+  return limpa;
+}
+
+function resolverModoSeed(opcoes?: OpcoesSeed): ModoSeed {
+  if (opcoes?.modo) return opcoes.modo;
+  const envModo = process.env["SEED_MODE"]?.trim().toLowerCase();
+  if (envModo === "prod" || envModo === "production") return "prod";
+  return "demo";
+}
+
+function resolverSenhas(opcoes?: OpcoesSeed) {
+  const emProducao = process.env["NODE_ENV"] === "production";
+  const senhaPadraoEnv = process.env["SEED_DEFAULT_PASSWORD"]?.trim();
+  const senhaAdminEnv = opcoes?.senhaAdmin ?? process.env["SEED_ADMIN_PASSWORD"]?.trim() ?? senhaPadraoEnv;
+
+  if (emProducao && !senhaAdminEnv) {
+    throw new Error(
+      "Em produção (NODE_ENV=production), defina SEED_ADMIN_PASSWORD (ou SEED_DEFAULT_PASSWORD) antes de executar o seed.",
+    );
+  }
+
+  const senhaAdmin = validarSenhaSeed(senhaAdminEnv ?? SENHA_PADRAO_SEED, "SEED_ADMIN_PASSWORD");
+  const senhaFuncionario = validarSenhaSeed(
+    opcoes?.senhaFuncionario ??
+      process.env["SEED_FUNCIONARIO_PASSWORD"]?.trim() ??
+      senhaPadraoEnv ??
+      SENHA_PADRAO_SEED,
+    "SEED_FUNCIONARIO_PASSWORD",
+  );
+  const senhaMotorista = validarSenhaSeed(
+    opcoes?.senhaMotorista ??
+      process.env["SEED_MOTORISTA_PASSWORD"]?.trim() ??
+      senhaPadraoEnv ??
+      SENHA_PADRAO_SEED,
+    "SEED_MOTORISTA_PASSWORD",
+  );
+
+  return { senhaAdmin, senhaFuncionario, senhaMotorista };
+}
+
+function normalizarCpfEnv(valor: string | undefined, padrao: string): string {
+  const limpo = (valor ?? padrao).replace(/\D/g, "");
+  if (limpo.length !== 11) {
+    throw new Error("SEED_ADMIN_CPF deve conter exatamente 11 dígitos.");
+  }
+  return limpo;
+}
+
+async function upsertFuncionarioPreservandoSenha(
+  prisma: PrismaClient,
+  dados: {
+    nome: string;
+    cpf: string;
+    cargo: string;
+    email: string;
+    role: "ADMIN" | "FUNCIONARIO" | "MOTORISTA";
+    senhaHash: string;
+    inicioContrato: Date;
+  },
+) {
+  const existente = await prisma.funcionario.findUnique({
+    where: { cpf: dados.cpf },
+    select: { id: true, senhaHash: true },
+  });
+
+  if (existente) {
+    return prisma.funcionario.update({
+      where: { id: existente.id },
+      data: {
+        role: dados.role,
+        ...(existente.senhaHash ? {} : { senhaHash: dados.senhaHash }),
+      },
+    });
+  }
+
+  return prisma.funcionario.create({ data: dados });
+}
+
+/**
+ * Popula dados iniciais do FrotaManager de forma idempotente e segura para local e nuvem:
+ * - Não sobrescreve senhas de usuários já cadastrados (preserva trocas feitas em produção).
+ * - Modo "prod" (SEED_MODE=prod): cria apenas o usuário ADMIN inicial.
+ * - Modo "demo" (padrão): cria usuários de todos os perfis, veículos, motoristas,
+ *   manutenções, viagens (concluída e agendada), ocorrência e histórico para testar todas as rotas.
+ */
+export async function executarSeed(prisma: PrismaClient, opcoes?: OpcoesSeed) {
+  const modo = resolverModoSeed(opcoes);
+  const { senhaAdmin, senhaFuncionario, senhaMotorista } = resolverSenhas(opcoes);
+
+  const senhaHashAdmin = await gerarHashSenha(senhaAdmin);
+
+  const adminSeed = {
+    nome: process.env["SEED_ADMIN_NOME"]?.trim() || "Carlos Gestor da Frota",
+    cpf: normalizarCpfEnv(process.env["SEED_ADMIN_CPF"], "00011122233"),
+    cargo: process.env["SEED_ADMIN_CARGO"]?.trim() || "Gestor de Frota",
+    email: process.env["SEED_ADMIN_EMAIL"]?.trim().toLowerCase() || "admin@frotamanager.com",
+    role: "ADMIN" as const,
+    senhaHash: senhaHashAdmin,
+    inicioContrato: new Date("2022-01-10T00:00:00.000Z"),
+  };
+
+  const adminRegistro = await upsertFuncionarioPreservandoSenha(prisma, adminSeed);
+
+  if (modo === "prod") {
+    return {
+      modo,
+      veiculos: 0,
+      funcionarios: 1,
+      motoristas: 0,
+      manutencoes: 0,
+      viagens: 0,
+      ocorrencias: 0,
+      historicoViagens: 0,
+    };
+  }
+
+  const [senhaHashFuncionario, senhaHashMotorista] = await Promise.all([
+    gerarHashSenha(senhaFuncionario),
+    gerarHashSenha(senhaMotorista),
+  ]);
 
   const veiculosSeed = [
     {
@@ -61,55 +199,39 @@ export async function executarSeed(prisma: PrismaClient) {
     veiculos.set(registro.placa, registro.id);
   }
 
-  const funcionariosSeed = [
-    {
-      nome: "Carlos Gestor da Frota",
-      cpf: "00011122233",
-      cargo: "Gestor de Frota",
-      email: "admin@frotamanager.local",
-      role: "ADMIN" as const,
-      senhaHash: senhaHashPadrao,
-      inicioContrato: new Date("2022-01-10T00:00:00.000Z"),
-    },
+  const funcionariosExtras = [
     {
       nome: "Carlos Eduardo Silva",
       cpf: "11122233344",
       cargo: "Motorista",
-      email: "carlos.silva@frotamanager.local",
+      email: "carlos.silva@frotamanager.com",
       role: "MOTORISTA" as const,
-      senhaHash: senhaHashPadrao,
+      senhaHash: senhaHashMotorista,
       inicioContrato: new Date("2023-03-10T00:00:00.000Z"),
     },
     {
       nome: "Mariana Souza Lima",
       cpf: "22233344455",
       cargo: "Motorista",
-      email: "mariana.lima@frotamanager.local",
+      email: "mariana.lima@frotamanager.com",
       role: "MOTORISTA" as const,
-      senhaHash: senhaHashPadrao,
+      senhaHash: senhaHashMotorista,
       inicioContrato: new Date("2024-01-15T00:00:00.000Z"),
     },
     {
       nome: "João Pedro Alves",
       cpf: "33344455566",
       cargo: "Auxiliar de Logística",
-      email: "joao.alves@frotamanager.local",
+      email: "joao.alves@frotamanager.com",
       role: "FUNCIONARIO" as const,
-      senhaHash: senhaHashPadrao,
+      senhaHash: senhaHashFuncionario,
       inicioContrato: new Date("2025-02-01T00:00:00.000Z"),
     },
   ];
 
-  const funcionarios = new Map<string, string>();
-  for (const f of funcionariosSeed) {
-    const registro = await prisma.funcionario.upsert({
-      where: { cpf: f.cpf },
-      update: {
-        role: f.role,
-        senhaHash: f.senhaHash,
-      },
-      create: f,
-    });
+  const funcionarios = new Map<string, string>([[adminRegistro.cpf, adminRegistro.id]]);
+  for (const f of funcionariosExtras) {
+    const registro = await upsertFuncionarioPreservandoSenha(prisma, f);
     funcionarios.set(registro.cpf, registro.id);
   }
 
@@ -126,10 +248,11 @@ export async function executarSeed(prisma: PrismaClient) {
     },
   ];
 
+  const motoristas = new Map<string, string>();
   for (const m of motoristasSeed) {
     const funcionarioId = funcionarios.get(m.cpf);
     if (!funcionarioId) continue;
-    await prisma.motorista.upsert({
+    const registro = await prisma.motorista.upsert({
       where: { funcionarioId },
       update: {},
       create: {
@@ -138,15 +261,16 @@ export async function executarSeed(prisma: PrismaClient) {
         categoriaCnh: m.categoriaCnh,
       },
     });
+    motoristas.set(m.cpf, registro.id);
   }
 
   const veiculoEmManutencaoId = veiculos.get("GHI3F45");
   if (veiculoEmManutencaoId !== undefined) {
     await prisma.manutencao.upsert({
-      where: { id: MANUTENCAO_ATIVA_ID },
+      where: { id: SEED_IDS.manutencaoAtiva },
       update: {},
       create: {
-        id: MANUTENCAO_ATIVA_ID,
+        id: SEED_IDS.manutencaoAtiva,
         veiculoId: veiculoEmManutencaoId,
         tipo: "PREVENTIVA",
         status: "EM_ANDAMENTO",
@@ -157,14 +281,14 @@ export async function executarSeed(prisma: PrismaClient) {
     });
   }
 
-  const veiculoComHistoricoId = veiculos.get("JKL4G56");
-  if (veiculoComHistoricoId !== undefined) {
+  const veiculoMasterId = veiculos.get("JKL4G56");
+  if (veiculoMasterId !== undefined) {
     await prisma.manutencao.upsert({
-      where: { id: MANUTENCAO_CONCLUIDA_ID },
+      where: { id: SEED_IDS.manutencaoConcluida },
       update: {},
       create: {
-        id: MANUTENCAO_CONCLUIDA_ID,
-        veiculoId: veiculoComHistoricoId,
+        id: SEED_IDS.manutencaoConcluida,
+        veiculoId: veiculoMasterId,
         tipo: "CORRETIVA",
         status: "CONCLUIDA",
         dataInicio: new Date("2026-11-10T09:00:00.000Z"),
@@ -175,11 +299,143 @@ export async function executarSeed(prisma: PrismaClient) {
     });
   }
 
+  const motoristaCarlosId = motoristas.get("11122233344");
+  const motoristaMarianaId = motoristas.get("22233344455");
+  const veiculoSaveiroId = veiculos.get("DEF2E34");
+
+  let viagensCriadas = 0;
+  let ocorrenciasCriadas = 0;
+  let historicosCriados = 0;
+
+  if (veiculoMasterId !== undefined && motoristaCarlosId !== undefined) {
+    await prisma.viagem.upsert({
+      where: { id: SEED_IDS.viagemConcluida },
+      update: {},
+      create: {
+        id: SEED_IDS.viagemConcluida,
+        veiculoId: veiculoMasterId,
+        motoristaId: motoristaCarlosId,
+        origem: "Palmas - TO",
+        destino: "Paraíso do Tocantins - TO",
+        dataSaida: new Date("2026-11-20T11:00:00.000Z"),
+        previsaoChegada: new Date("2026-11-20T14:00:00.000Z"),
+        chegadaReal: new Date("2026-11-20T13:45:00.000Z"),
+        odometroSaida: 9200,
+        odometroChegada: 9400,
+        status: "CONCLUIDA",
+      },
+    });
+    viagensCriadas += 1;
+
+    await prisma.ocorrencia.upsert({
+      where: { id: SEED_IDS.ocorrenciaDemo },
+      update: {},
+      create: {
+        id: SEED_IDS.ocorrenciaDemo,
+        viagemId: SEED_IDS.viagemConcluida,
+        tipo: "Trânsito",
+        descricao: "Retenção temporária na BR-153 por obra na pista (15 minutos).",
+        criadoEm: new Date("2026-11-20T12:15:00.000Z"),
+      },
+    });
+    ocorrenciasCriadas += 1;
+
+    const eventosHistorico = [
+      {
+        id: SEED_IDS.historicoAgendada,
+        evento: "AGENDADA",
+        criadoEm: new Date("2026-11-19T18:00:00.000Z"),
+        dados: {
+          viagem: {
+            id: SEED_IDS.viagemConcluida,
+            veiculoId: veiculoMasterId,
+            motoristaId: motoristaCarlosId,
+            origem: "Palmas - TO",
+            destino: "Paraíso do Tocantins - TO",
+            status: "AGENDADA",
+          },
+          detalhes: {},
+          autor: { id: adminRegistro.id, role: "ADMIN" },
+        },
+      },
+      {
+        id: SEED_IDS.historicoIniciada,
+        evento: "INICIADA",
+        criadoEm: new Date("2026-11-20T11:00:00.000Z"),
+        dados: {
+          viagem: {
+            id: SEED_IDS.viagemConcluida,
+            veiculoId: veiculoMasterId,
+            motoristaId: motoristaCarlosId,
+            odometroSaida: 9200,
+            status: "EM_ANDAMENTO",
+          },
+          detalhes: {},
+          autor: { id: funcionarios.get("11122233344") ?? adminRegistro.id, role: "MOTORISTA" },
+        },
+      },
+      {
+        id: SEED_IDS.historicoConcluida,
+        evento: "CONCLUIDA",
+        criadoEm: new Date("2026-11-20T13:45:00.000Z"),
+        dados: {
+          viagem: {
+            id: SEED_IDS.viagemConcluida,
+            veiculoId: veiculoMasterId,
+            motoristaId: motoristaCarlosId,
+            odometroSaida: 9200,
+            odometroChegada: 9400,
+            status: "CONCLUIDA",
+          },
+          detalhes: {},
+          autor: { id: funcionarios.get("11122233344") ?? adminRegistro.id, role: "MOTORISTA" },
+        },
+      },
+    ];
+
+    for (const h of eventosHistorico) {
+      await prisma.historicoViagem.upsert({
+        where: { id: h.id },
+        update: {},
+        create: {
+          id: h.id,
+          viagemId: SEED_IDS.viagemConcluida,
+          evento: h.evento,
+          dados: h.dados,
+          criadoEm: h.criadoEm,
+        },
+      });
+      historicosCriados += 1;
+    }
+  }
+
+  if (veiculoSaveiroId !== undefined && motoristaMarianaId !== undefined) {
+    await prisma.viagem.upsert({
+      where: { id: SEED_IDS.viagemAgendada },
+      update: {},
+      create: {
+        id: SEED_IDS.viagemAgendada,
+        veiculoId: veiculoSaveiroId,
+        motoristaId: motoristaMarianaId,
+        origem: "Palmas - TO",
+        destino: "Porto Nacional - TO",
+        dataSaida: new Date("2026-12-20T11:00:00.000Z"),
+        previsaoChegada: new Date("2026-12-20T13:00:00.000Z"),
+        status: "AGENDADA",
+      },
+    });
+    viagensCriadas += 1;
+  }
+
   return {
+    modo,
     veiculos: veiculosSeed.length,
-    funcionarios: funcionariosSeed.length,
+    funcionarios: funcionariosExtras.length + 1,
     motoristas: motoristasSeed.length,
     manutencoes: 2,
+    viagens: viagensCriadas,
+    ocorrencias: ocorrenciasCriadas,
+    historicoViagens: historicosCriados,
   };
 }
 

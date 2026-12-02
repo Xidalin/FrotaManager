@@ -68,16 +68,16 @@ npx prisma db seed   # opcional: popula dados iniciais
 npm run dev
 ```
 
-## Credenciais iniciais do Seed (ambiente local)
+## Credenciais iniciais do Seed (modo `demo`)
 
-Todos os usuários criados pelo `seed.ts` utilizam a senha padrão **`123456`** (armazenada com hash `scrypt` na coluna `funcionarios.senha_hash`):
+Por padrão (`SEED_MODE=demo`), o `seed.ts` popula veículos, funcionários, motoristas, manutenções, viagens (concluída e agendada), ocorrência e histórico com a senha padrão **`Frota@2026`** (armazenada com hash `scrypt` na coluna `funcionarios.senha_hash`, sem sobrescrever senhas já alteradas). Em `NODE_ENV=production`, é obrigatório informar `SEED_ADMIN_PASSWORD` (ou `SEED_DEFAULT_PASSWORD`); usando `SEED_MODE=prod`, apenas o `ADMIN` inicial é criado. Veja o guia completo de testes locais em [`LOGINS_TESTE.md`](LOGINS_TESTE.md).
 
 | Perfil (`role`) | Nome | CPF | E-mail | Plataforma permitida |
 |---|---|---|---|---|
-| `ADMIN` | Carlos Gestor da Frota | `00011122233` | `admin@frotamanager.local` | `WEB` |
-| `FUNCIONARIO` | João Pedro Alves | `33344455566` | `joao.alves@frotamanager.local` | `WEB` |
-| `MOTORISTA` | Carlos Eduardo Silva | `11122233344` | `carlos.silva@frotamanager.local` | `MOBILE` |
-| `MOTORISTA` | Mariana Souza Lima | `22233344455` | `mariana.lima@frotamanager.local` | `MOBILE` |
+| `ADMIN` | Carlos Gestor da Frota | `00011122233` | `admin@frotamanager.com` | `WEB` |
+| `FUNCIONARIO` | João Pedro Alves | `33344455566` | `joao.alves@frotamanager.com` | `WEB` |
+| `MOTORISTA` | Carlos Eduardo Silva | `11122233344` | `carlos.silva@frotamanager.com` | `MOBILE` |
+| `MOTORISTA` | Mariana Souza Lima | `22233344455` | `mariana.lima@frotamanager.com` | `MOBILE` |
 
 ---
 
