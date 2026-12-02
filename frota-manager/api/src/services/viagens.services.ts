@@ -1,64 +1,10 @@
 import { prisma } from "../database/prisma.js";
 import { ErroApi } from "../errors/erroApi.js";
-import type { Prisma } from "../generated/prisma/client.js";
-import type { AgendamentoViagem } from "../dtos/viagens.dto.js";
-
-type EventoHistorico =
-  | "CRIADA"
-  | "INICIADA"
-  | "OCORRENCIA_REGISTRADA"
-  | "PARADA_REGISTRADA"
-  | "VIAGEM_RETOMADA"
-  | "CONCLUIDA"
-  | "CANCELADA";
-
-type EventoManual = "PARADA_REGISTRADA" | "VIAGEM_RETOMADA";
-
-type DadosViagemHistorico = {
-  id: string;
-  veiculoId: number;
-  motoristaId: string;
-  origem: string;
-  destino: string;
-  dataSaida: Date;
-  previsaoChegada: Date;
-  chegadaReal: Date | null;
-  odometroSaida: { toNumber(): number } | null;
-  odometroChegada: { toNumber(): number } | null;
-  status: string;
-};
-
-function registrarHistorico(
-  tx: Prisma.TransactionClient,
-  viagem: DadosViagemHistorico,
-  evento: EventoHistorico,
-  detalhes: Record<string, string> = {},
-) {
-  const dados = {
-    viagem: {
-      id: viagem.id,
-      veiculoId: viagem.veiculoId,
-      motoristaId: viagem.motoristaId,
-      origem: viagem.origem,
-      destino: viagem.destino,
-      dataSaida: viagem.dataSaida.toISOString(),
-      previsaoChegada: viagem.previsaoChegada.toISOString(),
-      chegadaReal: viagem.chegadaReal?.toISOString() ?? null,
-      odometroSaida: viagem.odometroSaida?.toNumber() ?? null,
-      odometroChegada: viagem.odometroChegada?.toNumber() ?? null,
-      status: viagem.status,
-    },
-    detalhes,
-  };
-
-  return tx.historicoViagem.create({
-    data: {
-      viagemId: viagem.id,
-      evento,
-      dados,
-    },
-  });
-}
+import type {
+  AgendamentoViagem,
+  CadastroEventoManual,
+} from "../dtos/viagens.dto.js";
+import { registrarHistorico } from "./historicoViagem.services.js";
 
 export const listar = (motoristaId?: string) =>
   prisma.viagem.findMany({
@@ -249,48 +195,9 @@ function mudarEstado(
   });
 }
 
-export function registrarOcorrencia(
-  viagemId: string,
-  tipo: string,
-  descricao: string,
-) {
-  return prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`
-      SELECT id FROM viagens
-      WHERE id = ${viagemId}::uuid
-      FOR UPDATE
-    `;
-
-    const viagem = await tx.viagem.findFirst({
-      where: { id: viagemId, ativo: true },
-    });
-
-    if (!viagem) {
-      throw new ErroApi(404, "Viagem não encontrada.");
-    }
-
-    if (viagem.status !== "EM_ANDAMENTO") {
-      throw new ErroApi(409, "A viagem precisa estar em andamento.");
-    }
-
-    const ocorrencia = await tx.ocorrencia.create({
-      data: { viagemId, tipo, descricao },
-    });
-
-    await registrarHistorico(tx, viagem, "OCORRENCIA_REGISTRADA", {
-      ocorrenciaId: ocorrencia.id,
-      tipo: ocorrencia.tipo,
-      descricao: ocorrencia.descricao,
-    });
-
-    return ocorrencia;
-  });
-}
-
 export function registrarEventoManual(
   viagemId: string,
-  evento: EventoManual,
-  detalhes: Record<string, string>,
+  dados: CadastroEventoManual,
 ) {
   return prisma.$transaction(async (tx) => {
     await tx.$queryRaw`
@@ -314,6 +221,7 @@ export function registrarEventoManual(
     const ultimaPausa = await tx.historicoViagem.findFirst({
       where: {
         viagemId,
+        ativo: true,
         evento: { in: ["PARADA_REGISTRADA", "VIAGEM_RETOMADA"] },
       },
       orderBy: [{ criadoEm: "desc" }, { id: "desc" }],
@@ -321,20 +229,20 @@ export function registrarEventoManual(
     });
 
     if (
-      evento === "PARADA_REGISTRADA" &&
+      dados.evento === "PARADA_REGISTRADA" &&
       ultimaPausa?.evento === "PARADA_REGISTRADA"
     ) {
       throw new ErroApi(409, "A viagem já está parada.");
     }
 
     if (
-      evento === "VIAGEM_RETOMADA" &&
+      dados.evento === "VIAGEM_RETOMADA" &&
       ultimaPausa?.evento !== "PARADA_REGISTRADA"
     ) {
       throw new ErroApi(409, "Não há uma parada para retomar.");
     }
 
-    return registrarHistorico(tx, viagem, evento, detalhes);
+    return registrarHistorico(tx, viagem, dados.evento, dados.detalhes);
   });
 }
 

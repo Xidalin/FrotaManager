@@ -48,3 +48,54 @@ export function validarOdometro(valor: unknown) {
     throw new ErroApi(400, "Informe um odômetro válido com até duas casas decimais.");
   return valor;
 }
+
+export type EventoManual = "PARADA_REGISTRADA" | "VIAGEM_RETOMADA";
+
+export type CadastroEventoManual = {
+  evento: EventoManual;
+  detalhes: Record<string, string>;
+};
+
+export function validarEventoManual(body: unknown): CadastroEventoManual {
+  const dados =
+    body && typeof body === "object" && !Array.isArray(body)
+      ? (body as Record<string, unknown>)
+      : undefined;
+  const evento = dados?.evento;
+
+  if (evento !== "PARADA_REGISTRADA" && evento !== "VIAGEM_RETOMADA") {
+    throw new ErroApi(
+      400,
+      "Evento deve ser PARADA_REGISTRADA ou VIAGEM_RETOMADA.",
+    );
+  }
+
+  const detalhes: Record<string, string> = {};
+
+  if (dados?.local !== undefined) {
+    if (
+      typeof dados.local !== "string" ||
+      !dados.local.trim() ||
+      dados.local.trim().length > 200
+    ) {
+      throw new ErroApi(400, "Local deve ser um texto de até 200 caracteres.");
+    }
+    detalhes.local = dados.local.trim();
+  }
+
+  if (dados?.observacao !== undefined) {
+    if (
+      typeof dados.observacao !== "string" ||
+      !dados.observacao.trim() ||
+      dados.observacao.trim().length > 500
+    ) {
+      throw new ErroApi(
+        400,
+        "Observação deve ser um texto de até 500 caracteres.",
+      );
+    }
+    detalhes.observacao = dados.observacao.trim();
+  }
+
+  return { evento, detalhes };
+}

@@ -142,21 +142,14 @@ ID de viagem inválido, `tipo` vazio/acima de 60 caracteres ou `descricao` vazia
 
 ## Histórico de viagens
 
-O histórico registra os eventos associados a uma viagem, em ordem cronológica.
+O histórico registra os eventos associados a uma viagem em ordem cronológica, incluindo criação, início, ocorrências, paradas, retomadas, conclusão e cancelamento.
 
-### Consultar histórico
+| Método e caminho | Resultado |
+|---|---|
+| GET /viagens/{id}/historico | 200 e lista dos eventos ativos do histórico da viagem, ordenados por `criadoEm` crescente. |
+| POST /viagens/{id}/eventos | 201 e evento manual (`PARADA_REGISTRADA` ou `VIAGEM_RETOMADA`) registrado para a viagem em `EM_ANDAMENTO`. |
 
-`GET /viagens/:id/historico`
-
-Exemplo: `GET /viagens/ID_DA_VIAGEM/historico`
-
-### Registrar parada ou retomada
-
-`POST /viagens/:id/eventos`
-
-A viagem precisa estar em andamento. O campo `evento` aceita `PARADA_REGISTRADA` ou `VIAGEM_RETOMADA`. Os campos `local` e `observacao` são opcionais.
-
-Exemplo de parada:
+Corpo para POST (Content-Type: application/json) — `local` (até 200 caracteres) e `observacao` (até 500 caracteres) são opcionais:
 
 ```json
 {
@@ -166,8 +159,6 @@ Exemplo de parada:
 }
 ```
 
-Exemplo de retomada:
-
 ```json
 {
   "evento": "VIAGEM_RETOMADA",
@@ -175,4 +166,4 @@ Exemplo de retomada:
 }
 ```
 
-O histórico também registra automaticamente a criação, o início, as ocorrências, a conclusão e o cancelamento da viagem.
+ID de viagem inválido, `evento` fora dos valores permitidos ou `local`/`observacao` inválidos retornam 400. Viagem inexistente ou inativa retorna 404. Viagem que não esteja `EM_ANDAMENTO`, parada duplicada ou retomada sem parada anterior retornam 409.
