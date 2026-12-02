@@ -12,11 +12,6 @@ import { Button } from "@/components/ui/button";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { ROTAS_SO_ADMIN } from "@/lib/auth";
 
-// Decide o que mostrar em cada endereço:
-// - /login: só o formulário (sem menu); quem já está logado vai para o início;
-// - demais páginas: exige login; rotas de ADMIN mostram "acesso restrito" para os outros perfis.
-// Obs.: o site é estático (output: "export"), então essa checagem roda no navegador.
-// A proteção de verdade está na API, que responde 401/403 para quem não pode.
 export function AppShell({ children }: { children: ReactNode }) {
   const { usuario, carregando } = useAuth();
   const pathname = usePathname();
@@ -43,7 +38,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <SidebarProvider>
       <AppSidebar />
-      <SidebarInset>
+      <SidebarInset className="min-w-0">
         <AppHeader />
         <div className="flex flex-1 flex-col gap-6 p-4 md:p-8">
           {restrita ? <AcessoRestrito /> : children}
