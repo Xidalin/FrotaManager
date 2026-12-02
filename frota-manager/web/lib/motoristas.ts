@@ -1,4 +1,5 @@
 import { chamarApi } from "@/lib/api";
+import type { Role } from "@/lib/auth";
 
 export type StatusMotorista = "ATIVO" | "INATIVO";
 
@@ -12,7 +13,7 @@ export type Motorista = {
   ativo: boolean;
   criadoEm: string;
   atualizadoEm: string;
-  funcionario: { nome: string; cpf: string };
+  funcionario: { nome: string; cpf: string; email: string | null; role: Role };
 };
 
 export type DadosMotorista = {

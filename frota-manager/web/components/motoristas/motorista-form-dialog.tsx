@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 
+import { useAuth } from "@/components/auth/auth-provider";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -55,23 +56,35 @@ export function MotoristaFormDialog({
   onFuncionarioCriado,
 }: Props) {
   const editando = motorista !== undefined;
+  // Só o ADMIN cadastra funcionário (a API responde 403 para os outros).
+  // O FUNCIONARIO vincula a CNH a alguém que o administrador já cadastrou.
+  const { usuario } = useAuth();
+  const podeCadastrarFuncionario = usuario?.role === "ADMIN";
 
-  const [funcionarioId, setFuncionarioId] = useState<string>(NOVO);
+  const [funcionarioId, setFuncionarioId] = useState<string>(
+    podeCadastrarFuncionario ? NOVO : (funcionariosLivres[0]?.id ?? ""),
+  );
   const [nome, setNome] = useState("");
   const [cpf, setCpf] = useState("");
   const [email, setEmail] = useState("");
   const [inicioContrato, setInicioContrato] = useState("");
+  const [senha, setSenha] = useState("");
   const [cnh, setCnh] = useState(motorista?.cnh ?? "");
   const [categoria, setCategoria] = useState(motorista?.categoriaCnh ?? "");
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
 
-  const novoFuncionario = !editando && funcionarioId === NOVO;
+  const novoFuncionario = !editando && podeCadastrarFuncionario && funcionarioId === NOVO;
+  const escolhido = funcionariosLivres.find((f) => f.id === funcionarioId);
 
   function conferir(): string | null {
     if (novoFuncionario) {
       if (!nome.trim() || !cpf || !inicioContrato) return "Preencha nome, CPF e início do contrato.";
       if (cpf.length !== 11) return "Informe o CPF com 11 dígitos.";
+      if (senha.length < 6 || senha.length > 128)
+        return "A senha inicial deve ter entre 6 e 128 caracteres.";
+    } else if (!editando && !funcionarioId) {
+      return "Escolha o funcionário.";
     }
     if (!/^\d{11}$/.test(cnh)) return "Informe a CNH com 11 dígitos.";
     if (!categoria) return "Escolha a categoria da CNH.";
@@ -102,6 +115,8 @@ export function MotoristaFormDialog({
           cargo: "Motorista",
           email: email.trim() || undefined,
           inicioContrato,
+          senha,
+          role: "MOTORISTA",
         });
         onFuncionarioCriado(criado);
         // Se o passo seguinte falhar, uma nova tentativa reaproveita este funcionário.
@@ -138,10 +153,12 @@ export function MotoristaFormDialog({
               <Label htmlFor="funcionario">Funcionário *</Label>
               <Select value={funcionarioId} onValueChange={setFuncionarioId}>
                 <SelectTrigger id="funcionario" className="w-full">
-                  <SelectValue />
+                  <SelectValue placeholder="Nenhum funcionário disponível" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={NOVO}>+ Cadastrar novo funcionário</SelectItem>
+                  {podeCadastrarFuncionario ? (
+                    <SelectItem value={NOVO}>+ Cadastrar novo funcionário</SelectItem>
+                  ) : null}
                   {funcionariosLivres.map((f) => (
                     <SelectItem key={f.id} value={f.id}>
                       {f.nome} · {formatarCpf(f.cpf)}
@@ -149,6 +166,19 @@ export function MotoristaFormDialog({
                   ))}
                 </SelectContent>
               </Select>
+              {escolhido?.role === "FUNCIONARIO" ? (
+                <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                  {escolhido.nome} tem acesso ao site como funcionário. Ao ser cadastrado como
+                  motorista, passa a entrar só pelo aplicativo.
+                </p>
+              ) : null}
+              {!podeCadastrarFuncionario ? (
+                <p className="text-xs text-muted-foreground">
+                  {funcionariosLivres.length === 0
+                    ? "Não há funcionários disponíveis. Peça a um administrador para cadastrar a pessoa primeiro."
+                    : "Só aparecem funcionários já cadastrados por um administrador."}
+                </p>
+              ) : null}
             </div>
           ) : null}
 
@@ -192,6 +222,20 @@ export function MotoristaFormDialog({
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="maria@empresa.com"
                 />
+              </div>
+              <div className="flex flex-col gap-2 sm:col-span-2">
+                <Label htmlFor="senha">Senha inicial *</Label>
+                <Input
+                  id="senha"
+                  type="password"
+                  value={senha}
+                  onChange={(e) => setSenha(e.target.value)}
+                  autoComplete="new-password"
+                  placeholder="Mínimo de 6 caracteres"
+                />
+                <p className="text-xs text-muted-foreground">
+                  O motorista usa o CPF e esta senha para entrar no aplicativo.
+                </p>
               </div>
             </div>
           ) : null}

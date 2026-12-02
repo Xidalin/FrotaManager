@@ -1,4 +1,5 @@
 import { chamarApi } from "@/lib/api";
+import type { Role } from "@/lib/auth";
 
 // Formato devolvido pela API em /funcionarios.
 export type Funcionario = {
@@ -7,6 +8,7 @@ export type Funcionario = {
   cpf: string; // só os 11 dígitos
   cargo: string;
   email: string | null;
+  role: Role;
   inicioContrato: string; // data em texto ISO
   ativo: boolean;
   criadoEm: string;
@@ -20,6 +22,9 @@ export type DadosFuncionario = {
   cargo: string;
   email?: string | null;
   inicioContrato: string; // "AAAA-MM-DD"
+  /** Senha inicial de acesso (6 a 128 caracteres). Obrigatória no cadastro. */
+  senha: string;
+  role?: Role;
 };
 
 export function listarFuncionarios() {
