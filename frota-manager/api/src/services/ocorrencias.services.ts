@@ -1,6 +1,7 @@
 import { prisma } from "../database/prisma.js";
 import type { CadastroOcorrencia } from "../dtos/ocorrencias.dto.js";
 import { ErroApi } from "../errors/erroApi.js";
+import { registrarHistorico } from "./historicoViagem.services.js";
 
 export async function listarPorViagem(viagemId: string) {
   const viagem = await prisma.viagem.findFirst({
@@ -26,12 +27,18 @@ export function registrar(viagemId: string, dados: CadastroOcorrencia) {
     if (viagem.status !== "EM_ANDAMENTO") {
       throw new ErroApi(409, "A viagem precisa estar em andamento.");
     }
-    return tx.ocorrencia.create({
+    const ocorrencia = await tx.ocorrencia.create({
       data: {
         viagemId,
         tipo: dados.tipo,
         descricao: dados.descricao,
       },
     });
+    await registrarHistorico(tx, viagem, "OCORRENCIA_REGISTRADA", {
+      ocorrenciaId: ocorrencia.id,
+      tipo: ocorrencia.tipo,
+      descricao: ocorrencia.descricao,
+    });
+    return ocorrencia;
   });
 }
