@@ -51,6 +51,8 @@ import java.nio.file.WatchEvent
 import java.time.Instant
 import java.util.UUID
 
+private enum class AcaoOdometro { INICIAR, CONCLUIR }
+
 @Composable
 fun Containers(placa: String, id: String){
 
@@ -67,8 +69,8 @@ fun Containers(placa: String, id: String){
 @Composable
 fun CampoExpansivel(
     viagem: Viagem,
-    onIniciar: () -> Unit,
-    onConcluir: () -> Unit
+    onIniciar: (Double) -> Unit,
+    onConcluir: (Double) -> Unit
 ) {
     var expandido by remember { mutableStateOf(false) }
 
@@ -107,10 +109,11 @@ fun CampoExpansivel(
 @Composable
 fun ViagensInfo(
     viagem: Viagem,
-    onIniciar: () -> Unit,
-    onConcluir: () -> Unit
+    onIniciar: (Double) -> Unit,       // agora recebe o odômetro
+    onConcluir: (Double) -> Unit
 ) {
     val agora = rememberAgora()
+    var acaoPendente by remember { mutableStateOf<AcaoOdometro?>(null) }
 
     val textoStatus = when {
         viagem.status == StatusViagem.CONCLUIDA ->
@@ -139,24 +142,30 @@ fun ViagensInfo(
                 info = formatarDuracao(duracaoEstimadaMillis(viagem)),
                 size = 116
             )
-
-            if (viagem.status != StatusViagem.CONCLUIDA) {     // <- novo
-                ViagemButton(
-                    viagem = viagem,
-                    agora = agora,
-                    onIniciar = onIniciar,
-                    onConcluir = onConcluir
-                )
-            }
-
         }
 
-        ViagemButton(
-            viagem = viagem,
-            agora = agora,
-            onIniciar = onIniciar,
-            onConcluir = onConcluir
-        )
+        if (viagem.status != StatusViagem.CONCLUIDA) {
+            ViagemButton(
+                viagem = viagem,
+                agora = agora,
+                onIniciar = { acaoPendente = AcaoOdometro.INICIAR },
+                onConcluir = { acaoPendente = AcaoOdometro.CONCLUIR }
+            )
+        }
+
+        acaoPendente?.let { acao ->
+            val iniciando = acao == AcaoOdometro.INICIAR
+            DialogOdometro(
+                titulo = if (iniciando) "Iniciar corrida" else "Concluir corrida",
+                rotulo = if (iniciando) "Odômetro atual (km)" else "Odômetro final (km)",
+                minimo = if (iniciando) viagem.veiculo?.odometroAtual else viagem.odometroSaida,
+                onConfirmar = { odometro ->
+                    acaoPendente = null
+                    if (iniciando) onIniciar(odometro) else onConcluir(odometro)
+                },
+                onCancelar = { acaoPendente = null }
+            )
+        }
     }
 }
 
@@ -219,8 +228,8 @@ fun ViagemButton(
 fun SecaoViagens(
     titulo: String,
     viagens: List<Viagem>,
-    onIniciar: (Viagem) -> Unit = {},
-    onConcluir: (Viagem) -> Unit = {},
+    onIniciar: (Viagem, Double) -> Unit = { _, _ -> },
+    onConcluir: (Viagem, Double) -> Unit = { _, _ -> },
     limiteInicial: Int = 2
 ) {
     var mostrarTodas by remember { mutableStateOf(false) }
@@ -259,8 +268,8 @@ fun SecaoViagens(
             key(viagem.id) {
                 CampoExpansivel(
                     viagem = viagem,
-                    onIniciar = { onIniciar(viagem) },
-                    onConcluir = { onConcluir(viagem) }
+                    onIniciar = { odometro -> onIniciar(viagem, odometro) },
+                    onConcluir = { odometro -> onConcluir(viagem, odometro) }
                 )
             }
         }
@@ -325,16 +334,20 @@ fun ViagensScreen() {
         SecaoViagens(
             titulo = "Próximas Viagens",
             viagens = proximas,
-            onIniciar = { v ->
+            onIniciar = { v, odometro ->
                 viagens = viagens.map {
-                    if (it.id == v.id) it.copy(status = StatusViagem.EM_ANDAMENTO) else it
+                    if (it.id == v.id) it.copy(
+                        status = StatusViagem.EM_ANDAMENTO,
+                        odometroSaida = odometro
+                    ) else it
                 }
             },
-            onConcluir = { v ->
+            onConcluir = { v, odometro ->
                 viagens = viagens.map {
                     if (it.id == v.id) it.copy(
                         status = StatusViagem.CONCLUIDA,
-                        chegadaReal = Instant.now().toString()
+                        chegadaReal = Instant.now().toString(),
+                        odometroChegada = odometro
                     ) else it
                 }
             }
