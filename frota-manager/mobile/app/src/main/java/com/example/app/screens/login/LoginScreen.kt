@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -167,6 +169,7 @@ fun Login(
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: HttpException) {
+                        android.util.Log.e(ApiClient.TAG, "Login recusado pela API", e)
                         falha = when (e.code()) {
                             400, 401 -> "Confira seu CPF ou e-mail e sua senha."
                             403 -> "Acesso permitido apenas a motoristas ativos."
@@ -174,8 +177,10 @@ fun Login(
                             else -> "O servidor não conseguiu validar o login."
                         }
                     } catch (e: IOException) {
-                        falha = "Não foi possível conectar ao servidor."
+                        android.util.Log.e(ApiClient.TAG, "Falha de conexão no login", e)
+                        falha = "Não foi possível conectar ao servidor (${e.javaClass.simpleName})."
                     } catch (e: RuntimeException) {
+                        android.util.Log.e(ApiClient.TAG, "Resposta inválida no login", e)
                         falha = "Resposta inválida do servidor."
                     } finally {
                         enviando = false
@@ -190,24 +195,32 @@ fun Login(
 @Composable
 fun LoginScreen(onLoginSucesso: () -> Unit) {
 
-    Box(
+    // imePadding(): quando o teclado abre, a tela "sobe" para ele não cobrir os campos.
+    // (Com enableEdgeToEdge() no MainActivity, o Android não faz isso sozinho.)
+    Column(
         modifier = Modifier
             .fillMaxSize()
             .background(color = Color.White)
+            .imePadding()
     ) {
-        Image(
-            painter = painterResource(id = R.drawable.logo_frota),
-            contentDescription = "Logo do aplicativo",
+        // O logo ocupa o espaço que sobra acima do formulário e encolhe quando o teclado aparece
+        Box(
             modifier = Modifier
-                .size(325.dp)
-                .align(Alignment.Center)
-                .offset(y = (-200).dp)
-        )
+                .weight(1f)
+                .fillMaxWidth(),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.logo_frota),
+                contentDescription = "Logo do aplicativo",
+                modifier = Modifier
+                    .padding(horizontal = 24.dp, vertical = 16.dp)
+                    .widthIn(max = 325.dp)
+                    .fillMaxSize()
+            )
+        }
 
-        Login(
-            onLoginSucesso = onLoginSucesso,
-            modifier = Modifier.align(Alignment.BottomCenter)
-        )
+        Login(onLoginSucesso = onLoginSucesso)
     }
 }
 
