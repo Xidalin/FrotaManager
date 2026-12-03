@@ -26,12 +26,14 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import com.example.app.data.remote.ApiClient
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
 import java.io.IOException
@@ -124,11 +126,21 @@ fun Login(
 ) {
     val scope = rememberCoroutineScope()
     var enviando by remember { mutableStateOf(false) }
+    var demorando by remember { mutableStateOf(false) }
     var falha by remember { mutableStateOf<String?>(null) }
     var email by remember { mutableStateOf("") }
     var senha by remember { mutableStateOf("") }
     var erroEmail by remember { mutableStateOf<String?>(null) }
     var erroSenha by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(enviando) {
+        if (!enviando) {
+            demorando = false
+        } else {
+            delay(5_000L)
+            demorando = true
+        }
+    }
 
     Column(
         modifier = modifier
@@ -152,7 +164,21 @@ fun Login(
             erro = erroSenha
         )
 
-        falha?.let { Text(it, color = androidx.compose.material3.MaterialTheme.colorScheme.error) }
+        if (demorando && enviando) {
+            Text(
+                text = "Conectando ao servidor… na primeira tentativa pode levar alguns segundos.",
+                color = Color.DarkGray,
+                fontSize = 12.sp,
+                modifier = Modifier.width(335.dp)
+            )
+        }
+        falha?.let {
+            Text(
+                text = it,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.width(335.dp)
+            )
+        }
         LoginButton(enviando = enviando, onClick = {
             if (enviando) return@LoginButton
             falha = null

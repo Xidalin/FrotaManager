@@ -25,7 +25,7 @@ fun rememberAgora(intervaloMs: Long = 1_000L): Long {
 }
 
 fun formatarDuracao(millis: Long): String {
-    val totalMin = millis / 60_000
+    val totalMin = millis.coerceAtLeast(0L) / 60_000
     val h = totalMin / 60
     val m = totalMin % 60
     return if (h > 0) "${h}h${m}min" else "${m}min"

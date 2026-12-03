@@ -166,7 +166,7 @@ fun ViagensInfo(
             DialogOdometro(
                 titulo = if (iniciando) "Iniciar corrida" else "Concluir corrida",
                 rotulo = if (iniciando) "Odômetro atual (km)" else "Odômetro final (km)",
-                minimo = if (iniciando) viagem.veiculo?.odometroAtual else viagem.odometroSaida,
+                minimo = if (iniciando) viagem.veiculo?.odometroAtual else viagem.odometroSaida ?: viagem.veiculo?.odometroAtual,
                 onConfirmar = { odometro ->
                     acaoPendente = null
                     if (iniciando) onIniciar(odometro) else onConcluir(odometro)
@@ -370,7 +370,7 @@ fun ConteudoViagens(
     // Concluídas = as mais recentes primeiro
     val concluidas = viagens
         .filter { it.status == StatusViagem.CONCLUIDA }
-        .sortedByDescending { it.chegadaReal?.let { c -> Instant.parse(c) } }
+        .sortedByDescending { it.chegadaReal?.let { c -> Instant.parse(c) } ?: Instant.parse(it.dataSaida) }
 
     Column(
         modifier = Modifier

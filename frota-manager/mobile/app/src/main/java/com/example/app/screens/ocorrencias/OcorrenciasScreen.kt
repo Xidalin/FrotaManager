@@ -175,7 +175,7 @@ fun ConteudoOcorrencias(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Ocorrências", fontSize = 40.sp, fontWeight = FontWeight.Bold)
+            Text("Ocorrências", fontSize = 34.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             TextButton(onClick = onAtualizar) { Text("Atualizar", color = Color.Black) }
         }
 

@@ -21,8 +21,13 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        // Endereço da API (veja frota.apiUrl em gradle.properties)
-        val apiUrl = providers.gradleProperty("frota.apiUrl").getOrElse("http://10.0.2.2:3001/")
+        // Endereço da API (veja frota.apiUrl em gradle.properties ou -Pfrota.apiUrl=... / FROTA_API_URL)
+        val apiUrlBruta = (
+            providers.gradleProperty("frota.apiUrl").orNull
+                ?: providers.environmentVariable("FROTA_API_URL").orNull
+                ?: "http://10.0.2.2:3001/"
+            ).trim()
+        val apiUrl = apiUrlBruta.trimEnd('/') + "/"
         buildConfigField("String", "API_URL", "\"$apiUrl\"")
     }
 
@@ -44,6 +49,10 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+
+    testOptions {
+        unitTests.isReturnDefaultValues = true
     }
 }
 

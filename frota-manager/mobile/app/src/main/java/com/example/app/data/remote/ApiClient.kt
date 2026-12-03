@@ -32,7 +32,7 @@ object ApiClient {
 
     // Endereço da API, definido em gradle.properties (frota.apiUrl).
     // Padrão: API rodando no seu PC, vista pelo emulador Android em 10.0.2.2.
-    private val BASE_URL = BuildConfig.API_URL.trimEnd('/') + "/"
+    private val BASE_URL = normalizarApiUrl(BuildConfig.API_URL)
 
     // Redes de faculdade/empresa costumam ter proxy configurado, e o emulador herda essa
     // configuração. O proxy não consegue alcançar endereços locais (10.0.2.2, IP do seu PC),
@@ -51,6 +51,7 @@ object ApiClient {
         // no seu PC ela responde na hora, então a espera é menor.
         .connectTimeout(if (enderecoLocal) 10L else 60L, TimeUnit.SECONDS)
         .readTimeout(if (enderecoLocal) 20L else 60L, TimeUnit.SECONDS)
+        .writeTimeout(if (enderecoLocal) 20L else 60L, TimeUnit.SECONDS)
         .addInterceptor { chain ->
             val pedido = chain.request()
             val ativa = atual.value
@@ -98,8 +99,12 @@ object ApiClient {
     }
 }
 
+/** Garante barra final única para uso no Retrofit. */
+internal fun normalizarApiUrl(url: String): String =
+    url.trim().trimEnd('/') + "/"
+
 /** true para localhost, 10.0.2.2 (emulador) e IPs de rede interna (10.x, 172.16-31.x, 192.168.x). */
-private fun enderecoEhLocal(url: String): Boolean {
+internal fun enderecoEhLocal(url: String): Boolean {
     val host = runCatching { URI(url).host }.getOrNull()?.lowercase() ?: return false
     if (host == "localhost" || host.startsWith("127.")) return true
     val partes = host.split('.').mapNotNull { it.toIntOrNull() }
