@@ -1,0 +1,13 @@
+# Regras R8/ProGuard para preservar DTOs Gson e interfaces Retrofit em builds release
+
+-keepattributes Signature, InnerClasses, EnclosingMethod
+-keepattributes RuntimeVisibleAnnotations, RuntimeVisibleParameterAnnotations
+
+# Preservar modelos de domínio e DTOs usados pelo Gson e Retrofit
+-keep class com.example.app.data.model.** { *; }
+-keep class com.example.app.data.remote.** { *; }
+
+# Preservar métodos anotados das interfaces Retrofit
+-keepclassmembers,allowshrinking,allowobfuscation interface * {
+    @retrofit2.http.* <methods>;
+}
