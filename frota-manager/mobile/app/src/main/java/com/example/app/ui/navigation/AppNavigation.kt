@@ -1,6 +1,10 @@
 package com.example.app.ui.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import com.example.app.data.remote.ApiClient
+import kotlinx.coroutines.delay
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -31,13 +35,21 @@ fun AppNavigation() {
         }
 
         composable(Rotas.PRINCIPAL) {
-            MainScreen(
-                onSair = {
+            val ativa = ApiClient.sessao.collectAsState().value
+            if (ativa == null) {
+                LaunchedEffect(Unit) {
                     navController.navigate(Rotas.LOGIN) {
                         popUpTo(Rotas.PRINCIPAL) { inclusive = true }
+                        launchSingleTop = true
                     }
                 }
-            )
+            } else {
+                LaunchedEffect(ativa) {
+                    delay((ativa.expiraEm * 1000L - System.currentTimeMillis()).coerceAtLeast(0L))
+                    ApiClient.sair(ativa)
+                }
+                MainScreen(onSair = { ApiClient.sair(ativa) })
+            }
         }
     }
 }

@@ -23,6 +23,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import com.example.app.data.remote.ApiClient
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import retrofit2.HttpException
+import java.io.IOException
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,8 +45,9 @@ import com.example.app.ui.theme.AppTheme
 
 /*@Preview(showBackground = true)*/
 @Composable
-fun LoginButton(onClick: () -> Unit) {
+fun LoginButton(enviando: Boolean = false, onClick: () -> Unit) {
     Button(
+        enabled = !enviando,
         onClick = onClick,
         modifier = Modifier.height(55.dp).width(335.dp),
         shape = RoundedCornerShape(10.dp),
@@ -49,7 +56,7 @@ fun LoginButton(onClick: () -> Unit) {
             contentColor = Color.White
         )
     ) {
-        Text("LOGIN", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text(if (enviando) "Entrando…" else "LOGIN", fontSize = 16.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -63,7 +70,7 @@ fun EmailField(
         modifier = Modifier.width(335.dp),
         value = valor,                      // o que aparece no campo
         onValueChange = onValorChange,     // o que fazer quando o usuário digita
-        label = { Text("Email") },
+        label = { Text("CPF ou e-mail") },
         shape = RoundedCornerShape(6.dp),
         singleLine = true,
         isError = erro != null,                          // borda vermelha
@@ -108,6 +115,9 @@ fun Login(
     onLoginSucesso: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val scope = rememberCoroutineScope()
+    var enviando by remember { mutableStateOf(false) }
+    var falha by remember { mutableStateOf<String?>(null) }
     var email by remember { mutableStateOf("") }
     var senha by remember { mutableStateOf("") }
     var erroEmail by remember { mutableStateOf<String?>(null) }
@@ -122,25 +132,50 @@ fun Login(
         verticalArrangement = Arrangement.spacedBy(15.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text("LOGIN", fontSize = 32.sp, fontWeight = FontWeight.SemiBold)
+        Text(if (enviando) "Entrando…" else "LOGIN", fontSize = 32.sp, fontWeight = FontWeight.SemiBold)
 
         EmailField(
             valor = email,
-            onValorChange = { email = it; erroEmail = null },  // limpa o erro ao digitar
+            onValorChange = { if (!enviando) { email = it; erroEmail = null; falha = null } },  // limpa o erro ao digitar
             erro = erroEmail
         )
         PasswordField(
             valor = senha,
-            onValorChange = { senha = it; erroSenha = null },
+            onValorChange = { if (!enviando) { senha = it; erroSenha = null; falha = null } },
             erro = erroSenha
         )
 
-        LoginButton(onClick = {
-            erroEmail = validarEmail(email)
+        falha?.let { Text(it, color = androidx.compose.material3.MaterialTheme.colorScheme.error) }
+        LoginButton(enviando = enviando, onClick = {
+            if (enviando) return@LoginButton
+            falha = null
+            erroEmail = validarEmail(email.trim())
             erroSenha = validarSenha(senha)
 
             if (erroEmail == null && erroSenha == null) {
-                onLoginSucesso()   // por enquanto, entra direto
+                enviando = true
+                scope.launch {
+                    try {
+                        ApiClient.entrar(email, senha)
+                        senha = ""
+                        onLoginSucesso()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: HttpException) {
+                        falha = when (e.code()) {
+                            400, 401 -> "Confira seu CPF ou e-mail e sua senha."
+                            403 -> "Acesso permitido apenas a motoristas ativos."
+                            429 -> "Aguarde antes de tentar novamente."
+                            else -> "O servidor não conseguiu validar o login."
+                        }
+                    } catch (e: IOException) {
+                        falha = "Não foi possível conectar ao servidor."
+                    } catch (e: RuntimeException) {
+                        falha = "Resposta inválida do servidor."
+                    } finally {
+                        enviando = false
+                    }
+                }
             }
         })
     }
@@ -168,14 +203,14 @@ fun LoginScreenPreview() {
 }
 
 fun validarEmail(email: String): String? = when {
-    email.isBlank() -> "Informe o e-mail"
-    !Patterns.EMAIL_ADDRESS.matcher(email).matches() -> "E-mail inválido"
+    email.isBlank() -> "Informe o CPF ou e-mail"
+    Regex("[0-9]{11}|[0-9]{3}[.][0-9]{3}[.][0-9]{3}-[0-9]{2}").matches(email) -> null
+    !Patterns.EMAIL_ADDRESS.matcher(email).matches() -> "CPF ou e-mail inválido"
     else -> null
 }
 
 fun validarSenha(senha: String): String? = when {
     senha.isBlank() -> "Informe a senha"
-    senha.length < 6 -> "A senha deve ter ao menos 6 caracteres"
     else -> null
 }
 
