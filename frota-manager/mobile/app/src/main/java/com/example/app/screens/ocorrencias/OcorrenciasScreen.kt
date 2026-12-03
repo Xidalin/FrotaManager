@@ -1,5 +1,6 @@
 package com.example.app.screens.ocorrencias
 
+import android.graphics.drawable.Drawable
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -164,7 +165,7 @@ fun CampoOcorrencia(
         modifier = Modifier
             .width(335.dp)
             .animateContentSize()
-            .background(MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(15.dp))
+            .background(Color(0xFF7DDDC0), shape = RoundedCornerShape(15.dp))
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(15.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -225,11 +226,14 @@ fun OcorrenciaButton(onClick: () -> Unit) {
         modifier = Modifier.height(42.dp).width(92.dp),
         shape = RoundedCornerShape(10.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = Color.Black,
-            contentColor = Color.White
+            containerColor = Color.White,
+            contentColor = Color.Black
         )
     ) {
-        Text("U", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Icon(
+            painter = painterResource(R.drawable.warning_ocorrencia),
+            contentDescription = "Ocorrencia"
+        )
     }
 }
 
