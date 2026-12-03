@@ -1,0 +1,17 @@
+# Gradle / Android
+.gradle/
+local.properties
+*.iml
+.cxx/
+captures/
+.externalNativeBuild/
+
+# Binários e assinatura
+*.apk
+*.aab
+*.ap_
+*.jks
+*.keystore
+
+# Não ignorar o wrapper do Gradle (precisa ir pro repo)
+!gradle/wrapper/gradle-wrapper.jar
