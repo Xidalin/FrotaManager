@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Image from "next/image";
 
 import { useAuth } from "@/components/auth/auth-provider";
@@ -16,6 +16,13 @@ export default function LoginPage() {
   const [senha, setSenha] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const [aguardandoServidor, setAguardandoServidor] = useState(false);
+
+  useEffect(() => {
+    if (!enviando) return;
+    const timer = window.setTimeout(() => setAguardandoServidor(true), 5_000);
+    return () => window.clearTimeout(timer);
+  }, [enviando]);
 
   async function enviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -24,6 +31,7 @@ export default function LoginPage() {
       setErro("Informe o CPF ou e-mail e a senha.");
       return;
     }
+    setAguardandoServidor(false);
     setEnviando(true);
     try {
       // Em caso de sucesso, o AppShell leva para o Dashboard.
@@ -32,6 +40,7 @@ export default function LoginPage() {
       // 401: "CPF/e-mail ou senha inválidos." · 403: motorista deve usar o aplicativo.
       setErro(mensagemDeErro(e));
       setEnviando(false);
+      setAguardandoServidor(false);
     }
   }
 
@@ -96,6 +105,13 @@ export default function LoginPage() {
           <Button type="submit" disabled={enviando}>
             {enviando ? "Entrando..." : "Entrar"}
           </Button>
+
+          {aguardandoServidor ? (
+            <p className="text-center text-xs text-muted-foreground">
+              Conectando ao servidor na nuvem… no primeiro acesso após inatividade isso pode levar
+              até 1 minuto.
+            </p>
+          ) : null}
         </form>
 
         <p className="mt-4 text-center text-xs text-muted-foreground">
