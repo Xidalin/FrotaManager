@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
+import { ErroDaApi } from "@/lib/api";
 import { buscarPerfilAtual, fazerLoginWeb, type UsuarioSessao } from "@/lib/auth";
 import { EVENTO_SESSAO_ENCERRADA, lerToken, limparToken, salvarToken } from "@/lib/sessao";
 
@@ -32,9 +33,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .then((perfil) => {
         if (ativo) setUsuario(perfil);
       })
-      .catch(() => {
-        // Token inválido/expirado ou API fora do ar: começa deslogado.
-        limparToken();
+      .catch((erro: unknown) => {
+        // Só descarta o token se a API recusar explicitamente a sessão (401/403).
+        // Em falhas temporárias de rede ou cold start do servidor (0/5xx), preserva o token.
+        if (erro instanceof ErroDaApi && (erro.status === 401 || erro.status === 403)) {
+          limparToken();
+        } else if (ativo) {
+          setAviso(
+            "Não foi possível conectar ao servidor para validar sua sessão. Se a API estiver acordando na nuvem, aguarde alguns segundos e tente novamente.",
+          );
+        }
       })
       .finally(() => {
         if (ativo) setCarregando(false);

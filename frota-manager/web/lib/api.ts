@@ -4,7 +4,9 @@
 
 import { EVENTO_SESSAO_ENCERRADA, lerToken, limparToken } from "@/lib/sessao";
 
-const URL_DA_API = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:3001";
+const URL_DA_API = (process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:3001")
+  .trim()
+  .replace(/\/+$/, "");
 
 /** Erro devolvido pela API, já com a mensagem pronta para mostrar ao usuário. */
 export class ErroDaApi extends Error {
