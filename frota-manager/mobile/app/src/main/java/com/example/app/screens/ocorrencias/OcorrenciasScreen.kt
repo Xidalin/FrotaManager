@@ -1,6 +1,5 @@
 package com.example.app.screens.ocorrencias
 
-import android.graphics.drawable.Drawable
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -28,6 +27,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import com.example.app.data.remote.ApiClient
+import com.example.app.data.remote.NovaOcorrenciaBody
+import com.example.app.data.remote.chamarApi
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,8 +58,6 @@ import com.example.app.data.model.Viagem
 import com.example.app.screens.viagens.Containers
 import com.example.app.screens.viagens.viagensExemplo
 import com.example.app.ui.theme.AppTheme
-import java.time.Instant
-import java.util.UUID
 
 private val opcoesOcorrencia = listOf(
     "Acidente",
@@ -70,43 +75,46 @@ private val opcoesOcorrencia = listOf(
 
 @Composable
 fun OcorrenciasScreen() {
-    // A viagem atual é a que está em andamento (por enquanto, vinda dos dados de exemplo)
-    val viagemAtual = remember {
-        viagensExemplo().firstOrNull { it.status == StatusViagem.EM_ANDAMENTO }
-    }
+    val scope = rememberCoroutineScope()
+    var carregando by remember { mutableStateOf(true) }
+    var erro by remember { mutableStateOf<String?>(null) }
+    var viagemAtual by remember { mutableStateOf<Viagem?>(null) }
     var ocorrencias by remember { mutableStateOf(emptyList<Ocorrencia>()) }
     var mostrarFormulario by remember { mutableStateOf(false) }
+    var enviando by remember { mutableStateOf(false) }
+    var erroEnvio by remember { mutableStateOf<String?>(null) }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .statusBarsPadding()
-            .padding(vertical = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(20.dp)
-    ) {
-        Text("Ocorrências",
-            modifier = Modifier
-                .width(335.dp),
-            fontSize = 40.sp, fontWeight = FontWeight.Bold,
-        )
-
-        if (viagemAtual == null) {
-            Text("Nenhuma viagem em andamento.", fontSize = 14.sp)
-        } else {
-            OcorrenciaField(
-                viagem = viagemAtual,
-                ocorrencias = ocorrencias.filter { it.viagemId == viagemAtual.id },
-                onNovaOcorrencia = { mostrarFormulario = true }
-            )
+    // A viagem atual é a do motorista que está EM_ANDAMENTO; depois buscamos as ocorrências dela
+    suspend fun carregar() {
+        carregando = true
+        erro = chamarApi({ ApiClient.api.listarViagens() }) { lista ->
+            viagemAtual = lista.firstOrNull { it.status == StatusViagem.EM_ANDAMENTO }
         }
+        val viagem = viagemAtual
+        if (erro == null && viagem != null) {
+            erro = chamarApi({ ApiClient.api.listarOcorrencias(viagem.id) }) { ocorrencias = it }
+        } else if (viagem == null) {
+            ocorrencias = emptyList()
+        }
+        carregando = false
     }
 
+    LaunchedEffect(Unit) { carregar() }
+
+    ConteudoOcorrencias(
+        viagem = viagemAtual,
+        ocorrencias = ocorrencias,
+        carregando = carregando,
+        erro = erro,
+        onAtualizar = { if (!carregando) scope.launch { carregar() } },
+        onNovaOcorrencia = { erroEnvio = null; mostrarFormulario = true }
+    )
+
     // O pop-up só existe na tela enquanto mostrarFormulario for true
-    if (mostrarFormulario && viagemAtual != null) {
+    val viagem = viagemAtual
+    if (mostrarFormulario && viagem != null) {
         Dialog(
-            onDismissRequest = { mostrarFormulario = false },
+            onDismissRequest = { if (!enviando) mostrarFormulario = false },
             properties = DialogProperties(usePlatformDefaultWidth = false)
         ) {
             Surface(
@@ -117,16 +125,26 @@ fun OcorrenciasScreen() {
                     .padding(horizontal = 20.dp)
             ) {
                 FormularioOcorrencia(
+                    enviando = enviando,
+                    erroEnvio = erroEnvio,
                     onEnviar = { tipo, descricao ->
-                        val nova = Ocorrencia(
-                            id = UUID.randomUUID().toString(),
-                            viagemId = viagemAtual.id,
-                            tipo = tipo,
-                            descricao = descricao,
-                            criadoEm = Instant.now().toString()
-                        )
-                        ocorrencias = listOf(nova) + ocorrencias   // a mais recente fica no topo
-                        mostrarFormulario = false
+                        if (!enviando) {
+                            enviando = true
+                            erroEnvio = null
+                            scope.launch {
+                                // POST /viagens/{id}/ocorrencias
+                                erroEnvio = chamarApi({
+                                    ApiClient.api.registrarOcorrencia(
+                                        viagem.id,
+                                        NovaOcorrenciaBody(tipo, descricao)
+                                    )
+                                }) { nova ->
+                                    ocorrencias = listOf(nova) + ocorrencias   // a mais recente fica no topo
+                                    mostrarFormulario = false
+                                }
+                                enviando = false
+                            }
+                        }
                     }
                 )
             }
@@ -134,10 +152,60 @@ fun OcorrenciasScreen() {
     }
 }
 
+@Composable
+fun ConteudoOcorrencias(
+    viagem: Viagem?,
+    ocorrencias: List<Ocorrencia>,
+    carregando: Boolean = false,
+    erro: String? = null,
+    onAtualizar: () -> Unit = {},
+    onNovaOcorrencia: () -> Unit = {}
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .statusBarsPadding()
+            .padding(vertical = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(20.dp)
+    ) {
+        Row(
+            modifier = Modifier.width(335.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Ocorrências", fontSize = 40.sp, fontWeight = FontWeight.Bold)
+            TextButton(onClick = onAtualizar) { Text("Atualizar", color = Color.Black) }
+        }
+
+        when {
+            carregando -> CircularProgressIndicator(color = Color.Black)
+            erro != null -> Text(
+                erro,
+                color = MaterialTheme.colorScheme.error,
+                fontSize = 14.sp,
+                modifier = Modifier.width(335.dp)
+            )
+            viagem == null -> Text("Nenhuma viagem em andamento.", fontSize = 14.sp)
+            else -> OcorrenciaField(
+                viagem = viagem,
+                ocorrencias = ocorrencias,
+                onNovaOcorrencia = onNovaOcorrencia
+            )
+        }
+    }
+}
+
 @Preview(showBackground = true, widthDp = 393, heightDp = 852)
 @Composable
 fun OcorrenciasScreenPreview() {
-    AppTheme { OcorrenciasScreen() }
+    AppTheme {
+        ConteudoOcorrencias(
+            viagem = viagensExemplo().firstOrNull { it.status == StatusViagem.EM_ANDAMENTO },
+            ocorrencias = emptyList()
+        )
+    }
 }
 
 // ---------------------------------------------------------------- CARD
@@ -241,6 +309,8 @@ fun OcorrenciaButton(onClick: () -> Unit) {
 
 @Composable
 fun FormularioOcorrencia(
+    enviando: Boolean = false,
+    erroEnvio: String? = null,
     onEnviar: (tipo: String, descricao: String) -> Unit
 ) {
     var descricao by remember { mutableStateOf("") }
@@ -289,7 +359,12 @@ fun FormularioOcorrencia(
 
         Spacer(Modifier.height(20.dp))
 
-        FormsButton(onClick = {
+        erroEnvio?.let {
+            Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+            Spacer(Modifier.height(10.dp))
+        }
+
+        FormsButton(enviando = enviando, onClick = {
             tentouEnviar = true
             val tipoEscolhido = selecionado
             if (tipoEscolhido != null && descricao.isNotBlank()) {
@@ -394,9 +469,10 @@ fun GradeCamposMarcaveis(
 }
 
 @Composable
-fun FormsButton(onClick: () -> Unit) {
+fun FormsButton(enviando: Boolean = false, onClick: () -> Unit) {
     Button(
         onClick = onClick,
+        enabled = !enviando,
         modifier = Modifier.height(55.dp).fillMaxWidth(),
         shape = RoundedCornerShape(10.dp),
         colors = ButtonDefaults.buttonColors(
@@ -404,6 +480,6 @@ fun FormsButton(onClick: () -> Unit) {
             contentColor = Color.White
         )
     ) {
-        Text("Enviar", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text(if (enviando) "Enviando…" else "Enviar", fontSize = 16.sp, fontWeight = FontWeight.Bold)
     }
 }

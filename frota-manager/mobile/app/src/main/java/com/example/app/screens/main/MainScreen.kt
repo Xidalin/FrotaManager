@@ -1,7 +1,5 @@
 package com.example.app.screens.main
 
-import PerfilHeader
-import PerfilScreen
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -17,6 +15,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.app.screens.ocorrencias.OcorrenciasScreen
+import com.example.app.screens.perfil.PerfilScreen
 import com.example.app.screens.viagens.ViagensScreen
 import com.example.app.ui.components.DestinoMenu
 import com.example.app.ui.components.MenuNavegacaoInferior

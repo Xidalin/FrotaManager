@@ -21,6 +21,16 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import com.example.app.data.remote.ApiClient
+import com.example.app.data.remote.ConcluirViagemBody
+import com.example.app.data.remote.IniciarViagemBody
+import com.example.app.data.remote.chamarApi
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -32,7 +42,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -47,7 +56,6 @@ import com.example.app.ui.formatarDataHora
 import com.example.app.ui.formatarDuracao
 import com.example.app.ui.rememberAgora
 import com.example.app.ui.theme.AppTheme
-import java.nio.file.WatchEvent
 import java.time.Instant
 import java.util.UUID
 
@@ -304,8 +312,56 @@ fun CampoExpansivelPreview() {
 
 @Composable
 fun ViagensScreen() {
-    var viagens by remember { mutableStateOf(viagensExemplo()) }
+    val scope = rememberCoroutineScope()
+    var viagens by remember { mutableStateOf<List<Viagem>?>(null) }
+    var erro by remember { mutableStateOf<String?>(null) }
+    var carregando by remember { mutableStateOf(false) }
+    var enviando by remember { mutableStateOf(false) }
 
+    // Busca na API as viagens do motorista logado (GET /viagens)
+    suspend fun carregar() {
+        carregando = true
+        erro = chamarApi({ ApiClient.api.listarViagens() }) { viagens = it }
+        carregando = false
+    }
+
+    // Executa uma ação (iniciar/concluir) e recarrega a lista com os dados do servidor
+    fun executar(acao: suspend () -> Unit) {
+        if (enviando) return
+        enviando = true
+        scope.launch {
+            val falha = chamarApi({ acao() }) {}
+            carregar()
+            if (falha != null) erro = falha
+            enviando = false
+        }
+    }
+
+    LaunchedEffect(Unit) { carregar() }
+
+    ConteudoViagens(
+        viagens = viagens.orEmpty(),
+        carregando = carregando && viagens == null,
+        erro = erro,
+        onAtualizar = { if (!carregando) scope.launch { carregar() } },
+        onIniciar = { v, odometro ->
+            executar { ApiClient.api.iniciarViagem(v.id, IniciarViagemBody(odometro)) }
+        },
+        onConcluir = { v, odometro ->
+            executar { ApiClient.api.concluirViagem(v.id, ConcluirViagemBody(odometro)) }
+        }
+    )
+}
+
+@Composable
+fun ConteudoViagens(
+    viagens: List<Viagem>,
+    carregando: Boolean = false,
+    erro: String? = null,
+    onAtualizar: () -> Unit = {},
+    onIniciar: (Viagem, Double) -> Unit = { _, _ -> },
+    onConcluir: (Viagem, Double) -> Unit = { _, _ -> }
+) {
     // Próximas = agendadas ou em andamento, da mais cedo para a mais tarde
     val proximas = viagens
         .filter { it.status == StatusViagem.AGENDADA || it.status == StatusViagem.EM_ANDAMENTO }
@@ -325,38 +381,39 @@ fun ViagensScreen() {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(30.dp)
     ) {
-        Text("Viagens",
-            modifier = Modifier
-                .width(335.dp),
-            fontSize = 40.sp, fontWeight = FontWeight.Bold,
-        )
+        Row(
+            modifier = Modifier.width(335.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Viagens", fontSize = 40.sp, fontWeight = FontWeight.Bold)
+            TextButton(onClick = onAtualizar) { Text("Atualizar", color = Color.Black) }
+        }
 
-        SecaoViagens(
-            titulo = "Próximas Viagens",
-            viagens = proximas,
-            onIniciar = { v, odometro ->
-                viagens = viagens.map {
-                    if (it.id == v.id) it.copy(
-                        status = StatusViagem.EM_ANDAMENTO,
-                        odometroSaida = odometro
-                    ) else it
-                }
-            },
-            onConcluir = { v, odometro ->
-                viagens = viagens.map {
-                    if (it.id == v.id) it.copy(
-                        status = StatusViagem.CONCLUIDA,
-                        chegadaReal = Instant.now().toString(),
-                        odometroChegada = odometro
-                    ) else it
-                }
-            }
-        )
+        erro?.let {
+            Text(
+                it,
+                color = MaterialTheme.colorScheme.error,
+                fontSize = 14.sp,
+                modifier = Modifier.width(335.dp)
+            )
+        }
 
-        SecaoViagens(
-            titulo = "Viagens Concluídas",
-            viagens = concluidas
-        )
+        if (carregando) {
+            CircularProgressIndicator(color = Color.Black)
+        } else {
+            SecaoViagens(
+                titulo = "Próximas Viagens",
+                viagens = proximas,
+                onIniciar = onIniciar,
+                onConcluir = onConcluir
+            )
+
+            SecaoViagens(
+                titulo = "Viagens Concluídas",
+                viagens = concluidas
+            )
+        }
     }
 }
 
@@ -400,6 +457,6 @@ fun viagensExemplo(): List<Viagem> {
 @Preview(showBackground = true, widthDp = 393, heightDp = 852)
 @Composable
 fun ViagensScreenPreview() {
-    AppTheme { ViagensScreen() }
+    AppTheme { ConteudoViagens(viagens = viagensExemplo()) }
 }
 

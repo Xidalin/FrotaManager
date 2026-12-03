@@ -1,4 +1,6 @@
-import android.util.Patterns
+package com.example.app.screens.perfil
+
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -15,7 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Surface
@@ -28,31 +29,25 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
+import com.example.app.R
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-
-fun validarEmailPerfil(email: String): String? {
-    val limpo = email.trim()
-    return when {
-        limpo.isEmpty() -> "Informe o e-mail"
-        !Patterns.EMAIL_ADDRESS.matcher(limpo).matches() -> "E-mail inválido"
-        else -> null
-    }
-}
-
-fun validarTelefone(telefone: String): String? {
-    val digitos = telefone.filter { it.isDigit() }
-    return when {
-        digitos.isEmpty() -> "Informe o celular"
-        digitos.length !in 10..11 -> "Celular inválido (DDD + número)"
-        digitos.length == 11 && digitos[2] != '9' -> "Celular deve começar com 9 após o DDD"
-        else -> null
-    }
-}
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import com.example.app.data.model.MotoristaPerfil
+import com.example.app.data.model.Perfil
+import com.example.app.data.remote.ApiClient
+import com.example.app.data.remote.chamarApi
+import kotlinx.coroutines.launch
 
 @Composable
 fun CampoInfo(
@@ -132,27 +127,9 @@ fun CampoInfo(
 
 @Composable
 fun CardInformacoesPessoais(
-    motorista: Motorista,
-    onSalvar: (String, String) -> Unit,
+    perfil: Perfil,
     onSair: () -> Unit
 ) {
-    var emEdicao by remember { mutableStateOf(false) }
-
-    var emailRascunho by remember(motorista.email, emEdicao) {
-        mutableStateOf(motorista.email)
-    }
-
-    var telefoneRascunho by remember(motorista.telefone, emEdicao) {
-        mutableStateOf(motorista.telefone)
-    }
-
-    var erroEmail by remember { mutableStateOf<String?>(null) }
-    var erroTelefone by remember { mutableStateOf<String?>(null) }
-    var mostrarPopup by remember { mutableStateOf(false) }
-
-    val emailExibido = if (emEdicao) emailRascunho else motorista.email
-    val telefoneExibido = if (emEdicao) telefoneRascunho else motorista.telefone
-
     Surface(
         shape = RoundedCornerShape(15.dp),
         color = Color(0xFFD9D9D9),
@@ -174,60 +151,17 @@ fun CardInformacoesPessoais(
                 fontWeight = FontWeight.Bold
             )
 
+            // Os dados vêm de GET /auth/me. A API não permite que o motorista
+            // altere os próprios dados; alterações são feitas pelo gestor no painel Web.
+            CampoInfo(rotulo = "Email", valor = perfil.email ?: "—", onValorChange = {}, editavel = false)
+            CampoInfo(rotulo = "CPF", valor = formatarCpf(perfil.cpf), onValorChange = {}, editavel = false)
+            CampoInfo(rotulo = "CNH", valor = perfil.motorista?.cnh ?: "—", onValorChange = {}, editavel = false)
             CampoInfo(
-                rotulo = "Email",
-                valor = emailExibido,
-                onValorChange = {
-                    emailRascunho = it
-                    erroEmail = null
-                },
-                editavel = emEdicao,
-                erro = erroEmail
-            )
-
-            CampoInfo(
-                rotulo = "Telefone",
-                valor = telefoneExibido,
-                onValorChange = {
-                    telefoneRascunho = it
-                    erroTelefone = null
-                },
-                editavel = emEdicao,
-                erro = erroTelefone
-            )
-
-            CampoInfo(
-                rotulo = "CNH",
-                valor = motorista.cnh,
+                rotulo = "Categoria CNH",
+                valor = perfil.motorista?.categoriaCnh ?: "—",
                 onValorChange = {},
                 editavel = false
             )
-
-            CampoInfo(
-                rotulo = "CPF",
-                valor = motorista.cpf,
-                onValorChange = {},
-                editavel = false
-            )
-
-            if (mostrarPopup) {
-                AlertDialog(
-                    onDismissRequest = { mostrarPopup = false },
-                    title = {
-                        Text("Sucesso!")
-                    },
-                    text = {
-                        Text("Informações salvas com sucesso.")
-                    },
-                    confirmButton = {
-                        TextButton(
-                            onClick = { mostrarPopup = false }
-                        ) {
-                            Text("OK")
-                        }
-                    }
-                )
-            }
 
             Spacer(modifier = Modifier.height(6.dp))
 
@@ -235,82 +169,6 @@ fun CardInformacoesPessoais(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (!emEdicao) {
-                    Button(
-                        onClick = {
-                            emailRascunho = motorista.email
-                            telefoneRascunho = motorista.telefone
-                            erroEmail = null
-                            erroTelefone = null
-                            emEdicao = true
-                        },
-                        modifier = Modifier
-                            .width(58.dp)
-                            .height(28.dp),
-                        shape = RoundedCornerShape(5.dp),
-                        contentPadding = PaddingValues(0.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color.Black,
-                            contentColor = Color.White
-                        )
-                    ) {
-                        Text("Editar", fontSize = 12.sp)
-                    }
-                } else {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Button(
-                            onClick = {
-                                val validacaoEmail = validarEmailPerfil(emailRascunho)
-                                val validacaoTelefone = validarTelefone(telefoneRascunho)
-
-                                erroEmail = validacaoEmail
-                                erroTelefone = validacaoTelefone
-
-                                if (validacaoEmail == null && validacaoTelefone == null) {
-                                    onSalvar(emailRascunho.trim(), telefoneRascunho.trim())
-                                    emEdicao = false
-                                    mostrarPopup = true
-                                }
-                            },
-                            modifier = Modifier
-                                .width(68.dp)
-                                .height(28.dp),
-                            shape = RoundedCornerShape(5.dp),
-                            contentPadding = PaddingValues(0.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color.Black,
-                                contentColor = Color.White
-                            )
-                        ) {
-                            Text("Armazenar", fontSize = 11.sp)
-                        }
-
-                        Button(
-                            onClick = {
-                                emailRascunho = motorista.email
-                                telefoneRascunho = motorista.telefone
-                                erroEmail = null
-                                erroTelefone = null
-                                emEdicao = false
-                            },
-                            modifier = Modifier
-                                .width(64.dp)
-                                .height(28.dp),
-                            shape = RoundedCornerShape(5.dp),
-                            contentPadding = PaddingValues(0.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color.DarkGray,
-                                contentColor = Color.White
-                            )
-                        ) {
-                            Text("Cancelar", fontSize = 11.sp)
-                        }
-                    }
-                }
-
                 Spacer(modifier = Modifier.weight(1f))
 
                 Button(
@@ -341,13 +199,16 @@ fun PerfilHeader(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Box(
+        // Foto de perfil: ícone de motorista (res/drawable/avatar_motorista.xml, Vecteezy.com)
+        Image(
+            painter = painterResource(id = R.drawable.avatar_motorista),
+            contentDescription = "Foto de perfil do motorista",
             modifier = Modifier
                 .size(110.dp)
-                .background(
-                    color = Color.LightGray,
-                    shape = CircleShape
-                )
+                .clip(CircleShape)
+                .background(Color.LightGray)
+                .border(2.dp, Color.Black, CircleShape)
+                .padding(4.dp)
         )
 
         Spacer(modifier = Modifier.height(10.dp))
@@ -365,15 +226,43 @@ fun PerfilHeader(
     }
 }
 
-@Preview(showBackground = true)
 @Composable
 fun PerfilScreen(
     onSair: () -> Unit = {}
 ) {
-    var motorista by remember {
-        mutableStateOf(motoristaExemplo)
+    val scope = rememberCoroutineScope()
+    var perfil by remember { mutableStateOf<Perfil?>(null) }
+    var erro by remember { mutableStateOf<String?>(null) }
+
+    suspend fun carregar() {
+        erro = null
+        erro = chamarApi({ ApiClient.api.perfil() }) { perfil = it }
     }
 
+    LaunchedEffect(Unit) { carregar() }
+
+    val atual = perfil
+    when {
+        atual != null -> ConteudoPerfil(atual, onSair)
+        erro != null -> Column(
+            modifier = Modifier.fillMaxSize().padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)
+        ) {
+            Text(erro ?: "", color = MaterialTheme.colorScheme.error, fontSize = 14.sp)
+            TextButton(onClick = { scope.launch { carregar() } }) {
+                Text("Tentar novamente", color = Color.Black)
+            }
+            TextButton(onClick = onSair) { Text("Sair", color = Color.Black) }
+        }
+        else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(color = Color.Black)
+        }
+    }
+}
+
+@Composable
+fun ConteudoPerfil(perfil: Perfil, onSair: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -382,39 +271,42 @@ fun PerfilScreen(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         PerfilHeader(
-            nome = motorista.nome,
-            cargo = motorista.cargo
+            nome = perfil.nome,
+            cargo = perfil.cargo
         )
 
         Spacer(modifier = Modifier.height(20.dp))
 
         CardInformacoesPessoais(
-            motorista = motorista,
-            onSalvar = { email, telefone ->
-                motorista = motorista.copy(
-                    email = email,
-                    telefone = telefone
-                )
-            },
+            perfil = perfil,
             onSair = onSair
         )
     }
 }
 
-data class Motorista(
-    val nome: String,
-    val cargo: String,
-    val email: String,
-    val telefone: String,
-    val cnh: String,
-    val cpf: String
-)
+fun formatarCpf(cpf: String): String =
+    if (cpf.length == 11 && cpf.all { it.isDigit() })
+        "${cpf.substring(0, 3)}.${cpf.substring(3, 6)}.${cpf.substring(6, 9)}-${cpf.substring(9)}"
+    else cpf
 
-val motoristaExemplo = Motorista(
+@Preview(showBackground = true)
+@Composable
+fun PerfilScreenPreview() {
+    ConteudoPerfil(perfil = perfilExemplo, onSair = {})
+}
+
+// Usado apenas no Preview do Android Studio
+private val perfilExemplo = Perfil(
+    id = "00000000-0000-0000-0000-000000000000",
     nome = "Francisco Neto",
-    cargo = "Motorista",
+    cpf = "12345678900",
     email = "francisconeto123@gmail.com",
-    telefone = "(63) 99999-1234",
-    cnh = "01234567890",
-    cpf = "123.456.789-00"
+    cargo = "Motorista",
+    role = "MOTORISTA",
+    motorista = MotoristaPerfil(
+        id = "00000000-0000-0000-0000-000000000001",
+        cnh = "01234567890",
+        categoriaCnh = "D",
+        status = "ATIVO"
+    )
 )
