@@ -1,5 +1,7 @@
 package com.example.app.screens.main
 
+import PerfilHeader
+import PerfilScreen
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -64,8 +66,8 @@ fun MainScreen(
             }
 
             composable(DestinoMenu.PERFIL.route) {
-                // Substitua pelo seu PerfilScreen(...) — você pode passar onSair para um botão de sair lá dentro
-                TelaPlaceholder(nome = "Perfil")
+
+                PerfilScreen(onSair = onSair)
             }
         }
     }

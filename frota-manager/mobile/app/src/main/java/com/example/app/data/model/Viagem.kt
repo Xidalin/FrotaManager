@@ -8,8 +8,10 @@ data class Veiculo(
     val id: Int,
     val placa: String,
     val modelo: String,
-    val marca: String
+    val marca: String,
+    val odometroAtual: Double? = null
 )
+
 data class Viagem(
     val id: String,
     val origem: String,
@@ -18,7 +20,9 @@ data class Viagem(
     val previsaoChegada: String,
     val chegadaReal: String? = null,
     val status: StatusViagem,
-    val veiculo: Veiculo? = null
+    val veiculo: Veiculo? = null,
+    val odometroSaida: Double? = null,      // novo
+    val odometroChegada: Double? = null     // novo
 )
 
 private fun String.paraMillis(): Long = Instant.parse(this).toEpochMilli()

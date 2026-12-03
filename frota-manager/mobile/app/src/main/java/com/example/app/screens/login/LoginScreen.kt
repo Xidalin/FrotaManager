@@ -1,6 +1,8 @@
 package com.example.app.screens.login
 
 import android.util.Patterns
+import androidx.compose.foundation.Image
+import com.example.app.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,7 +11,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -34,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -128,7 +133,7 @@ fun Login(
             .fillMaxWidth()
             .heightIn(min = 430.dp)   // permite crescer se aparecerem mensagens de erro
             .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
-            .background(MaterialTheme.colorScheme.primaryContainer),
+            .background(color = Color(0xFFEEEEEE)),
         verticalArrangement = Arrangement.spacedBy(15.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -184,11 +189,21 @@ fun Login(
 
 @Composable
 fun LoginScreen(onLoginSucesso: () -> Unit) {
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(color = Color.White)
     ) {
+        Image(
+            painter = painterResource(id = R.drawable.logo_frota),
+            contentDescription = "Logo do aplicativo",
+            modifier = Modifier
+                .size(325.dp)
+                .align(Alignment.Center)
+                .offset(y = (-200).dp)
+        )
+
         Login(
             onLoginSucesso = onLoginSucesso,
             modifier = Modifier.align(Alignment.BottomCenter)
