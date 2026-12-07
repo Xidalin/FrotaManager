@@ -56,7 +56,12 @@ app.use(
 app.use(express.json());
 
 app.get("/health", (_req, res) => {
-  res.status(200).json({ status: "ok", timestamp: new Date().toISOString() });
+  const commit = process.env["RENDER_GIT_COMMIT"] ?? process.env["GIT_COMMIT"] ?? null;
+  res.status(200).json({
+    status: "ok",
+    ...(commit ? { commit } : {}),
+    timestamp: new Date().toISOString(),
+  });
 });
 
 app.get("/health/db", async (_req, res) => {
